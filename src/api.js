@@ -318,6 +318,7 @@ ajouterStock: (id, boutique, pointure, quantite) =>
     importConfirmer: (data) => request("/api/articles/import/confirmer", { method: "POST", body: data }),
     stockParCollection: (famille = "Chaussure") => request(`/api/articles/stock-par-collection?famille=${encodeURIComponent(famille)}`),
     enVeille: () => request("/api/articles/en-veille"),
+    rattacherCollection: (data) => request("/api/articles/collection-masse", { method: "PUT", body: data }),
     reactiverAvecStock: () => request("/api/articles/reactiver-avec-stock", { method: "PUT" }),
   },
   inventaire: {

@@ -207,6 +207,7 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
                   <div className="flex items-center gap-2 mt-4 flex-wrap">
                     <span className="text-xs px-2.5 py-1 rounded-full font-medium" style={{ background: fc.bg, color: fc.fg }}>{a.famille}</span>
                     <span className="text-xs px-2.5 py-1 rounded-full flex items-center gap-1" style={{ background: "#F1E9DC", color: "#6B5D52" }}><Tag size={11} /> {brandName(a.marqueId)}</span>
+                    {a.collection && <span className="text-xs px-2.5 py-1 rounded-full" style={{ background: "#F6EFE0", color: "#8C3B2E" }}>{a.collection}</span>}
                     {fonctions?.publics && a.famille === "Chaussure" && a.publicCible && a.publicCible !== "FEMME" && <span className="text-xs px-2.5 py-1 rounded-full" style={{ background: "#EEF1F8", color: "#3F4F7A" }}>{LIBELLE_PUBLIC[a.publicCible]}</span>}
                     <span className="text-xs px-2.5 py-1 rounded-full font-mono" style={{ background: total > 0 ? "#E9F0EA" : "#FBEAE7", color: total > 0 ? "#3F6B4A" : "#B04A3B" }}>{total} en stock</span>
                     {a.actif === false && (
@@ -1181,6 +1182,7 @@ function VirementsSection({ articles, onDone }) {
 }
 
 function ImportSection({ brands, onImported }) {
+  const { fonctions: fonctionsImport } = useAuth();
   const [marqueId, setMarqueId] = useState(brands?.[0]?.id || "");
   const [famille, setFamille] = useState("Chaussure");
   const [modeQuantite, setModeQuantite] = useState("pointure");
@@ -1192,6 +1194,7 @@ function ImportSection({ brands, onImported }) {
   const [erreur, setErreur] = useState("");
   const [resultat, setResultat] = useState(null);
   const [collection, setCollection] = useState("");
+  const [nouveauxArticles, setNouveauxArticles] = useState(false);
 
   // Suggestion de mode par defaut selon la famille choisie — reste modifiable manuellement,
   // pour les familles a venir (bijoux, etc.) qui n'ont pas forcement besoin de pointures.
@@ -1225,12 +1228,12 @@ function ImportSection({ brands, onImported }) {
     try {
       const res = await api.articles.importConfirmer({
         marqueId, famille, modeQuantite, boutique, collection: collection.trim() || undefined,
-        lignes: lignesEdit.map((l) => ({ designation: l.designation, articleId: l.articleId, prixVente: l.prixVente, quantites: l.quantites })),
+        lignes: lignesEdit.map((l) => ({ designation: l.designation, articleId: nouveauxArticles ? undefined : l.articleId, prixVente: nouveauxArticles ? (l.nouveauPrix ?? l.prixVente) : l.prixVente, quantites: l.quantites })),
       });
       setResultat(res);
       setApercu(null);
       setFichier(null);
-      setCollection("");
+      setCollection(""); setNouveauxArticles(false);
       onImported();
     } catch (e) { setErreur(e.message); } finally { setChargement(false); }
   };
@@ -1244,6 +1247,9 @@ function ImportSection({ brands, onImported }) {
       <div className="rounded-2xl p-5 mb-6" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
         <p className="font-display text-lg font-semibold mb-4">Importer un arrivage (mise en stock)</p>
         <ChampCollection valeur={collection} onChange={setCollection} />
+        {fonctionsImport?.lot5 && (
+          <label className="flex items-start gap-2 text-sm mb-4 cursor-pointer"><input type="checkbox" checked={nouveauxArticles} onChange={(e) => setNouveauxArticles(e.target.checked)} className="mt-1" /><span><strong>Ce sont de nouveaux articles</strong> : ne pas les ajouter aux articles existants du même nom. À cocher quand une marque revient dans une nouvelle collection, pour que l'ancien stock et le nouveau restent séparés.</span></label>
+        )}
         <div className="grid sm:grid-cols-4 gap-3 mb-4">
           <div>
             <label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Marque</label>
@@ -2049,10 +2055,19 @@ function ChampCollection({ valeur, onChange }) {
 
 // Nombre de paires par collection, puis par marque et par boutique.
 function StockParCollection() {
+  const { user } = useAuth();
+  const estAdmin = !!user?.role?.systeme;
   const [data, setData] = useState(null);
   const [erreur, setErreur] = useState("");
   const [ouvertes, setOuvertes] = useState({});
-  useEffect(() => { api.articles.stockParCollection().then(setData).catch((e) => setErreur(e.message)); }, []);
+  const charger = useCallback(() => { api.articles.stockParCollection().then(setData).catch((e) => setErreur(e.message)); }, []);
+  useEffect(() => { charger(); }, [charger]);
+  // Donne un nom au stock déjà en place (ex. « Collection octobre 2026 ») avant l'arrivée d'une nouvelle collection.
+  const rattacher = async (marque) => {
+    const nom = window.prompt(marque ? `Nom de la collection à donner aux articles ${marque.nom} qui n'en ont pas :` : "Nom de la collection à donner à tous les articles qui n'en ont pas :");
+    if (!nom || !nom.trim()) return;
+    try { const r = await api.articles.rattacherCollection({ collection: nom.trim(), ...(marque ? { marqueId: marque.id } : {}) }); setErreur(""); charger(); window.alert(`${r.rattaches} article(s) rattaché(s) à « ${nom.trim()} ».`); } catch (e) { setErreur(e.message); }
+  };
   if (erreur) return <p className="text-sm" style={{ color: "#B04A3B" }}>{erreur}</p>;
   if (!data) return <p className="text-sm" style={{ color: "#6B5D52" }}>Chargement…</p>;
   const carte = { background: "#FFFFFF", border: "1px solid #EAE1D2" };
@@ -2076,9 +2091,10 @@ function StockParCollection() {
                 <table className="w-full text-sm mt-2" style={{ minWidth: 420 }}>
                   <thead><tr className="text-left text-xs" style={{ color: "#6B5D52" }}><th className="py-1">Marque</th><th className="py-1 text-right">Modèles</th><th className="py-1 text-right">Angré</th><th className="py-1 text-right">Koumassi</th><th className="py-1 text-right">Total</th></tr></thead>
                   <tbody>{c.marques.map((m) => (
-                    <tr key={m.nom} style={{ borderTop: "1px solid #F4EEE3" }}><td className="py-1">{m.nom}</td><td className="py-1 text-right">{fmt(m.modeles)}</td><td className="py-1 text-right">{fmt(m.angre)}</td><td className="py-1 text-right">{fmt(m.koumassi)}</td><td className="py-1 text-right font-medium">{fmt(m.paires)}</td></tr>
+                    <tr key={m.nom} style={{ borderTop: "1px solid #F4EEE3" }}><td className="py-1">{m.nom}{estAdmin && c.nom === "Sans collection" && <button onClick={() => rattacher(m)} className="ml-2 text-xs underline" style={{ color: "#8C3B2E" }}>Nommer la collection</button>}</td><td className="py-1 text-right">{fmt(m.modeles)}</td><td className="py-1 text-right">{fmt(m.angre)}</td><td className="py-1 text-right">{fmt(m.koumassi)}</td><td className="py-1 text-right font-medium">{fmt(m.paires)}</td></tr>
                   ))}</tbody>
                 </table>
+                {estAdmin && c.nom === "Sans collection" && <button onClick={() => rattacher(null)} className="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>Nommer la collection de tous ces articles</button>}
               </div>
             )}
           </div>

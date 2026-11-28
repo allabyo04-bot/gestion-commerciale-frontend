@@ -557,7 +557,7 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
                         <div className="absolute z-10 w-full bottom-full mb-1 rounded-lg overflow-hidden max-h-48 overflow-y-auto" style={{ background: "#FFFFFF", border: "1px solid #DDD3C4", boxShadow: "0 -4px 12px rgba(0,0,0,0.1)" }}>
                           {articles.filter((a) => a.actif !== false && articleADuStock(a, boutique) && (a.designation.toLowerCase().includes(articleSearch.toLowerCase()) || brandName(a.marqueId).toLowerCase().includes(articleSearch.toLowerCase()))).slice(0, 20).map((a) => (
                             <button key={a.id} onClick={() => { setSelArticle(a.id); setArticleSearch(""); setSelPointure(""); }} className="w-full text-left px-3 py-2 text-sm" style={{ background: "#FFFFFF" }}>
-                              {a.designation} · {brandName(a.marqueId)}
+                              {a.designation} · {brandName(a.marqueId)}{a.collection ? ` · ${a.collection}` : ""}
                             </button>
                           ))}
                           {articles.filter((a) => a.actif !== false && articleADuStock(a, boutique) && (a.designation.toLowerCase().includes(articleSearch.toLowerCase()) || brandName(a.marqueId).toLowerCase().includes(articleSearch.toLowerCase()))).length === 0 && (
