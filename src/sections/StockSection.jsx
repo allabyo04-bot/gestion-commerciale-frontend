@@ -25,6 +25,7 @@ export default function StockSection() {
   const { user, fonctions, permissions } = useAuth();
   const estAdmin = !!user?.role?.systeme;
   const lot5 = !!fonctions?.lot5;
+  const stockCol = !!fonctions?.stockCollections;
   // Profil « consultation du stock » : voit l'état du stock et le stock par collection, sans rien pouvoir modifier.
   const peutModifier = estAdmin || !!permissions?.stock;
   const carac = useCaracteristiques(lot5);
@@ -146,8 +147,8 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
       <div className="flex gap-6 items-start">
         <div className="flex flex-col gap-2 shrink-0" style={{ width: "200px" }}>
           {(peutModifier
-            ? [["articles", "Articles"], ["marques", "Marques (sous-familles)"], ["virements", "Virements"], ["historique", "Historique des mouvements"], ["etat-stock", "État du stock"], ...(lot5 ? [["collections", "Stock par collection"]] : []), ...(estAdmin ? [["veille", "Articles en veille"]] : []), ["import", "Import"], ["inventaire", "Inventaire (Excel)"], ["soldes", "Soldes"], ["reception", "Réception"], ...(lot5 && estAdmin ? [["caracteristiques", "Caractéristiques"]] : [])]
-            : [["etat-stock", "État du stock"], ...(lot5 ? [["collections", "Stock par collection"]] : [])]
+            ? [["articles", "Articles"], ["marques", "Marques (sous-familles)"], ["virements", "Virements"], ["historique", "Historique des mouvements"], ["etat-stock", "État du stock"], ...(stockCol ? [["recherche", "Rechercher un article"], ["collections", "Stock par collection"]] : []), ...(estAdmin && stockCol ? [["veille", "Articles en veille"]] : []), ["import", "Import"], ["inventaire", "Inventaire (Excel)"], ["soldes", "Soldes"], ["reception", "Réception"], ...(lot5 && estAdmin ? [["caracteristiques", "Caractéristiques"]] : [])]
+            : [["etat-stock", "État du stock"], ...(stockCol ? [["recherche", "Rechercher un article"], ["collections", "Stock par collection"]] : [])]
           ).map(([id, label]) => (
             <button key={id} onClick={() => setTab(id)} className="px-4 py-2 rounded-lg text-sm font-medium text-left" style={tab === id ? { background: "#2B2320", color: "#FBF3EC" } : { background: "transparent", color: "#6B5D52", border: "1px solid #DDD3C4" }}>{label}</button>
           ))}
@@ -373,8 +374,9 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
       )}
 
       {!loading && tab === "virements" && <VirementsSection articles={articles || []} onDone={load} />}
-      {!loading && tab === "collections" && lot5 && <StockParCollection />}
-      {!loading && tab === "veille" && estAdmin && <ArticlesEnVeille onChanged={load} />}
+      {!loading && tab === "recherche" && stockCol && <RechercheStock articles={articles || []} brands={brands} />}
+      {!loading && tab === "collections" && stockCol && <StockParCollection />}
+      {!loading && tab === "veille" && estAdmin && stockCol && <ArticlesEnVeille onChanged={load} />}
       {!loading && tab === "etat-stock" && <EtatStockSection articles={articles || []} brands={brands} estAdmin={estAdmin} />}
       {tab === "import" && <ImportSection brands={brands} onImported={load} />}
       {tab === "inventaire" && <InventaireSection brands={brands} onApplique={load} />}
@@ -1247,7 +1249,7 @@ function ImportSection({ brands, onImported }) {
       <div className="rounded-2xl p-5 mb-6" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
         <p className="font-display text-lg font-semibold mb-4">Importer un arrivage (mise en stock)</p>
         <ChampCollection valeur={collection} onChange={setCollection} />
-        {fonctionsImport?.lot5 && (
+        {fonctionsImport?.stockCollections && (
           <label className="flex items-start gap-2 text-sm mb-4 cursor-pointer"><input type="checkbox" checked={nouveauxArticles} onChange={(e) => setNouveauxArticles(e.target.checked)} className="mt-1" /><span><strong>Ce sont de nouveaux articles</strong> : ne pas les ajouter aux articles existants du même nom. À cocher quand une marque revient dans une nouvelle collection, pour que l'ancien stock et le nouveau restent séparés.</span></label>
         )}
         <div className="grid sm:grid-cols-4 gap-3 mb-4">
@@ -2039,10 +2041,10 @@ function ChampCollection({ valeur, onChange }) {
   const { fonctions } = useAuth();
   const [noms, setNoms] = useState([]);
   useEffect(() => {
-    if (!fonctions?.lot5) return;
+    if (!fonctions?.stockCollections) return;
     api.articles.stockParCollection().then((r) => setNoms((r.collections || []).map((c) => c.nom).filter((n) => n !== "Sans collection"))).catch(() => {});
-  }, [fonctions?.lot5]);
-  if (!fonctions?.lot5) return null;
+  }, [fonctions?.stockCollections]);
+  if (!fonctions?.stockCollections) return null;
   return (
     <div className="mb-4">
       <label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Collection de cet arrivage (facultatif)</label>
@@ -2140,6 +2142,127 @@ function ArticlesEnVeille({ onChanged }) {
         </div>
       )}
       {confirmer && <ConfirmModal title="Remettre en vente ?" message={`Les ${data.nbAvecStock} articles en veille qui ont du stock seront de nouveau proposés en caisse. Rien n'est supprimé.`} confirmLabel="Remettre en vente" onConfirm={reactiver} onCancel={() => setConfirmer(false)} />}
+    </div>
+  );
+}
+
+// Recherche d'un article en consultation : par marque, collection ou nom ; stock par boutique et par pointure ; comptage physique.
+function RechercheStock({ articles, brands }) {
+  const [q, setQ] = useState("");
+  const [marqueId, setMarqueId] = useState("");
+  const [collection, setCollection] = useState("");
+  const [choisiId, setChoisiId] = useState(null);
+  const collections = useMemo(() => [...new Set(articles.map((a) => a.collection).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr", { numeric: true })), [articles]);
+  const filtres = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return articles.filter((a) => {
+      if (marqueId && a.marqueId !== marqueId) return false;
+      if (collection === "__aucune") { if (a.collection) return false; } else if (collection && a.collection !== collection) return false;
+      if (t && !a.designation.toLowerCase().includes(t) && !a.reference.toLowerCase().includes(t)) return false;
+      return true;
+    });
+  }, [articles, q, marqueId, collection]);
+  const filtreActif = !!(q.trim() || marqueId || collection);
+  const totalAng = filtres.reduce((s, a) => s + totalStockBoutique(a, "Angré"), 0);
+  const totalKou = filtres.reduce((s, a) => s + totalStockBoutique(a, "Koumassi"), 0);
+  const choisi = articles.find((a) => a.id === choisiId);
+  const nomMarque = (id) => brands.find((b) => b.id === id)?.nom || "";
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2 mb-4">
+        <div className="relative">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom de l'article ou référence…" style={{ ...selectStyle, paddingLeft: "32px", minWidth: "240px" }} />
+          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2" color="#6B5D52" />
+        </div>
+        <select value={marqueId} onChange={(e) => setMarqueId(e.target.value)} style={selectStyle}><option value="">Toutes les marques</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.nom}</option>)}</select>
+        <select value={collection} onChange={(e) => setCollection(e.target.value)} style={selectStyle}><option value="">Toutes les collections</option>{collections.map((c) => <option key={c} value={c}>{c}</option>)}<option value="__aucune">Sans collection</option></select>
+      </div>
+      <p className="text-sm mb-4">{filtreActif ? "Sélection" : "Tout le stock"} : <strong>{fmt(filtres.length)}</strong> article{filtres.length > 1 ? "s" : ""} · <strong>{fmt(totalAng + totalKou)}</strong> paires · Angré <strong>{fmt(totalAng)}</strong> · Koumassi <strong>{fmt(totalKou)}</strong></p>
+      <div className="grid lg:grid-cols-2 gap-4 items-start">
+        <div className="space-y-2">
+          {filtres.slice(0, 60).map((a) => (
+            <button key={a.id} onClick={() => setChoisiId(a.id)} className="w-full text-left rounded-xl px-4 py-3" style={{ background: choisiId === a.id ? "#F6EFE0" : "#FFFFFF", border: "1px solid #EAE1D2", opacity: a.actif === false ? 0.6 : 1 }}>
+              <p className="text-sm font-medium">{a.designation}{a.actif === false && <span className="text-xs ml-2 px-2 py-0.5 rounded-full" style={{ background: "#DDD3C4", color: "#6B5D52" }}>En veille</span>}</p>
+              <p className="text-xs" style={{ color: "#6B5D52" }}>{nomMarque(a.marqueId)}{a.collection ? ` · ${a.collection}` : ""} · {a.reference}</p>
+              <p className="text-xs mt-1">Angré <strong>{totalStockBoutique(a, "Angré")}</strong> · Koumassi <strong>{totalStockBoutique(a, "Koumassi")}</strong></p>
+            </button>
+          ))}
+          {filtres.length > 60 && <p className="text-xs" style={{ color: "#6B5D52" }}>Les 60 premiers résultats sont affichés : précise la recherche.</p>}
+          {filtres.length === 0 && <p className="text-sm" style={{ color: "#6B5D52" }}>Aucun article ne correspond.</p>}
+        </div>
+        {choisi && <DetailStockArticle key={choisi.id} article={choisi} marque={nomMarque(choisi.marqueId)} />}
+      </div>
+    </div>
+  );
+}
+
+// Stock d'un article par pointure et par boutique, ce qui a été enregistré en entrée, et comptage physique sans modification du stock.
+function DetailStockArticle({ article, marque }) {
+  const { user } = useAuth();
+  const boutiqueParDefaut = BOUTIQUES.includes(user?.boutique) ? user.boutique : BOUTIQUES[0];
+  const [entrees, setEntrees] = useState(null);
+  const [boutique, setBoutique] = useState(boutiqueParDefaut);
+  const [saisie, setSaisie] = useState({});
+  const [resultat, setResultat] = useState(null);
+  const [erreur, setErreur] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  useEffect(() => { api.articles.entrees(article.id).then(setEntrees).catch(() => setEntrees([])); }, [article.id]);
+  useEffect(() => { setSaisie({}); setResultat(null); setErreur(""); }, [boutique]);
+  const pointures = useMemo(() => {
+    const ensemble = new Set((article.stocks || []).map((s) => s.pointure || ""));
+    return [...ensemble].sort((a, b) => (parseFloat(a) || 0) - (parseFloat(b) || 0));
+  }, [article]);
+  const lib = (p) => p || "Unique";
+  const qte = (b, p) => (article.stocks || []).filter((s) => s.boutique === b && (s.pointure || "") === p).reduce((t, s) => t + s.quantite, 0);
+  const jourFr = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const enregistrer = async () => {
+    const lignes = pointures.filter((p) => saisie[p] !== undefined && saisie[p] !== "").map((p) => ({ pointure: p, compte: Number(saisie[p]) }));
+    if (lignes.length === 0) { setErreur("Saisis au moins une quantité comptée."); return; }
+    setEnvoi(true); setErreur("");
+    try { setResultat(await api.articles.comptage(article.id, { boutique, lignes })); } catch (e) { setErreur(e.message); } finally { setEnvoi(false); }
+  };
+  return (
+    <div className="rounded-2xl p-4" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
+      <p className="font-medium">{article.designation}</p>
+      <p className="text-xs mb-3" style={{ color: "#6B5D52" }}>{marque}{article.collection ? ` · ${article.collection}` : ""} · {article.reference}</p>
+      <table className="w-full text-sm mb-4">
+        <thead><tr className="text-left text-xs" style={{ color: "#6B5D52" }}><th className="py-1">Pointure</th>{BOUTIQUES.map((b) => <th key={b} className="py-1 text-right">{b}</th>)}</tr></thead>
+        <tbody>
+          {pointures.map((p) => (<tr key={p} style={{ borderTop: "1px solid #F4EEE3" }}><td className="py-1">{lib(p)}</td>{BOUTIQUES.map((b) => <td key={b} className="py-1 text-right" style={{ opacity: qte(b, p) === 0 ? 0.4 : 1 }}>{qte(b, p)}</td>)}</tr>))}
+          <tr style={{ borderTop: "1px solid #DDD3C4" }}><td className="py-1 font-medium">Total</td>{BOUTIQUES.map((b) => <td key={b} className="py-1 text-right font-medium">{totalStockBoutique(article, b)}</td>)}</tr>
+        </tbody>
+      </table>
+
+      <p className="text-sm font-medium mb-1">Stock enregistré dans le logiciel</p>
+      {entrees === null && <p className="text-xs" style={{ color: "#6B5D52" }}>Chargement…</p>}
+      {entrees && entrees.length === 0 && <p className="text-xs mb-3" style={{ color: "#6B5D52" }}>Aucune entrée enregistrée.</p>}
+      {entrees && entrees.length > 0 && (
+        <div className="mb-4 max-h-44 overflow-y-auto text-xs">
+          {entrees.map((m) => (
+            <p key={m.id} className="py-0.5" style={{ borderTop: "1px solid #F4EEE3" }}>
+              {jourFr(m.date)} · {m.type === "Virement" ? `virement ${m.boutiqueSource} → ${m.boutique}` : `${m.type === "Ajout" ? "entrée" : "correction"} à ${m.boutique}`} · {m.pointure ? `pointure ${m.pointure}` : "stock"} : <strong>{m.type === "Correction" ? `${m.quantiteAvant} → ${m.quantiteApres}` : `+${m.quantite}`}</strong>{m.par ? ` · ${m.par}` : ""}
+            </p>
+          ))}
+        </div>
+      )}
+
+      <p className="text-sm font-medium mb-1">Je compte les paires que j'ai vraiment</p>
+      <p className="text-xs mb-2" style={{ color: "#6B5D52" }}>Ton comptage ne change pas le stock. S'il y a un écart avec le logiciel, il est signalé à l'administratrice.</p>
+      <div className="flex items-center gap-2 mb-2"><span className="text-xs">Boutique</span><select value={boutique} onChange={(e) => setBoutique(e.target.value)} style={selectStyle}>{BOUTIQUES.map((b) => <option key={b}>{b}</option>)}</select></div>
+      <div className="flex flex-wrap gap-2 mb-3">
+        {pointures.map((p) => (
+          <label key={p} className="text-xs text-center"><span className="block mb-0.5">{lib(p)}</span><input type="number" min="0" inputMode="numeric" value={saisie[p] ?? ""} onChange={(e) => { setSaisie({ ...saisie, [p]: e.target.value }); setResultat(null); }} className="w-14 px-1 py-1 rounded text-center" style={{ border: "1px solid #DDD3C4" }} /></label>
+        ))}
+      </div>
+      <button onClick={enregistrer} disabled={envoi} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>{envoi ? "Enregistrement…" : "Enregistrer mon comptage"}</button>
+      {erreur && <p className="text-xs mt-2" style={{ color: "#B04A3B" }}>{erreur}</p>}
+      {resultat && (
+        <div className="mt-3 text-sm">
+          <table className="w-full"><thead><tr className="text-left text-xs" style={{ color: "#6B5D52" }}><th className="py-1">Pointure</th><th className="py-1 text-right">Logiciel</th><th className="py-1 text-right">Compté</th><th className="py-1 text-right">Écart</th></tr></thead>
+            <tbody>{resultat.lignes.map((l) => (<tr key={l.pointure} style={{ borderTop: "1px solid #F4EEE3" }}><td className="py-1">{lib(l.pointure)}</td><td className="py-1 text-right">{l.systeme}</td><td className="py-1 text-right">{l.compte}</td><td className="py-1 text-right font-medium" style={{ color: l.ecart === 0 ? "#3F6B4A" : "#B04A3B" }}>{l.ecart > 0 ? `+${l.ecart}` : l.ecart}</td></tr>))}</tbody></table>
+          <p className="text-xs mt-2" style={{ color: resultat.nbEcarts ? "#B04A3B" : "#3F6B4A" }}>{resultat.nbEcarts ? `${resultat.nbEcarts} écart(s) signalé(s) à l'administratrice. Le stock n'a pas été modifié.` : "Aucun écart : le logiciel et ton comptage concordent."}</p>
+        </div>
+      )}
     </div>
   );
 }

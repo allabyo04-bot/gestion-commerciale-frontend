@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Plus, Trash2, Check } from "lucide-react";
 import { api } from "../api.js";
 import { ErrorBanner } from "../components/Shared.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 
 const PERM_LABELS = [
   ["ventes", "Ventes"], ["livraison", "Livraison"], ["stock", "Stock"], ["stockLecture", "Stock (consultation seule)"], ["clients", "Clients / CRM"],
@@ -15,6 +16,9 @@ const ROLE_COLORS = {
 function roleColor(nom) { return ROLE_COLORS[nom] || { bg: "#6B5D52", fg: "#FBF3EC" }; }
 
 export default function RolesSection() {
+  const { fonctions } = useAuth();
+  // La permission « consultation seule » n'apparaît que quand l'interrupteur du stock par collection est allumé.
+  const PERMS_VISIBLES = PERM_LABELS.filter(([k]) => k !== "stockLecture" || fonctions?.stockCollections);
   const [roles, setRoles] = useState([]);
   const [newRoleName, setNewRoleName] = useState("");
   const [error, setError] = useState("");
@@ -98,7 +102,7 @@ export default function RolesSection() {
           <thead>
             <tr style={{ background: "#F1E9DC" }}>
               <th className="text-left px-4 py-3 font-medium">Rôle</th>
-              {PERM_LABELS.map(([key, label]) => <th key={key} className="px-3 py-3 font-medium text-center font-mono text-xs" style={{ color: "#6B5D52" }}>{label}</th>)}
+              {PERMS_VISIBLES.map(([key, label]) => <th key={key} className="px-3 py-3 font-medium text-center font-mono text-xs" style={{ color: "#6B5D52" }}>{label}</th>)}
               <th className="px-3 py-3"></th>
             </tr>
           </thead>
@@ -108,7 +112,7 @@ export default function RolesSection() {
               return (
                 <tr key={r.id} style={{ borderTop: "1px solid #EFE7D9" }}>
                   <td className="px-4 py-3"><span className="text-xs px-2.5 py-1 rounded-full font-medium" style={{ background: rc.bg, color: rc.fg }}>{r.nom}</span></td>
-                  {PERM_LABELS.map(([key]) => (
+                  {PERMS_VISIBLES.map(([key]) => (
                     <td key={key} className="px-3 py-3 text-center">
                       <button disabled={r.systeme} onClick={() => togglePermission(r, key)} className="w-6 h-6 rounded flex items-center justify-center mx-auto" style={{ background: r.permissions[key] ? "#3F6B4A" : "#F1E9DC", opacity: r.systeme ? 0.6 : 1 }}>
                         {r.permissions[key] && <Check size={14} color="#F3F7F3" />}

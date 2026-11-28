@@ -14,6 +14,9 @@ const ACTION_LABELS = {
   REPRISE_LIVRAISONS: "Reprise des livraisons",
   REPRISE_LIVRAISONS_ANNULEE: "Reprise annulée",
   CARTE_NON_RETENUE: "Carte de fidélité non retenue",
+  ECART_STOCK_SIGNALE: "Écart de stock signalé",
+  ARTICLES_REACTIVES: "Articles remis en vente",
+  COLLECTION_ATTRIBUEE: "Collection attribuée",
 };
 const ACTION_COLORS = {
   PRIX_MODIFIE: { fg: "#A8823D", bg: "#FBF3E3" },
@@ -24,6 +27,7 @@ const ACTION_COLORS = {
   REPRISE_LIVRAISONS: { fg: "#3F6B4A", bg: "#E9F0EA" },
   REPRISE_LIVRAISONS_ANNULEE: { fg: "#B04A3B", bg: "#FBEAE7" },
   CARTE_NON_RETENUE: { fg: "#A8823D", bg: "#FBF3E3" },
+  ECART_STOCK_SIGNALE: { fg: "#B04A3B", bg: "#FBEAE7" },
 };
 
 function Onglets({ vue, setVue }) {
