@@ -94,7 +94,7 @@ function Shell() {
     { id: "clients", label: "Clients", icon: Heart, perm: "clients" },
     // Chantier en cours, masqué tant que Djenie n'a pas donné le feu vert (voir constants.js).
     ...(estAdmin && FIDELITE_ACTIF ? [{ id: "fidelite", label: "Fidélité", icon: Crown }] : []),
-    { id: "stock", label: "Stock", icon: Boxes, perm: "stock" },
+    { id: "stock", label: "Stock", icon: Boxes, perm: ["stock", "stockLecture"] },
     // Lot 6 : obligations administratives (taxes, amendes, convocations, pièces), derrière l'interrupteur
     ...(estAdmin && lot6 ? [{ id: "obligations", label: "Obligations", icon: FileWarning }] : []),
     ...(estAdmin && lot7 ? [{ id: "fournisseurs", label: "Fournisseurs", icon: Handshake }] : []),

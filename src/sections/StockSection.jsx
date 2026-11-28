@@ -22,12 +22,14 @@ function totalStockBoutique(article, boutique) {
 function uidLocal() { return `tmp_${Date.now()}_${Math.floor(Math.random() * 10000)}`; }
 
 export default function StockSection() {
-  const { user, fonctions } = useAuth();
+  const { user, fonctions, permissions } = useAuth();
   const estAdmin = !!user?.role?.systeme;
   const lot5 = !!fonctions?.lot5;
+  // Profil « consultation du stock » : voit l'état du stock et le stock par collection, sans rien pouvoir modifier.
+  const peutModifier = estAdmin || !!permissions?.stock;
   const carac = useCaracteristiques(lot5);
   const [filtresCarac, setFiltresCarac] = useState({});
-  const [tab, setTab] = useState("articles");
+  const [tab, setTab] = useState(estAdmin || permissions?.stock ? "articles" : "etat-stock");
   const [articles, setArticles] = useState(null);
   const [brands, setBrands] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -143,7 +145,10 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
       <ErrorBanner error={error} onClose={() => setError("")} />
       <div className="flex gap-6 items-start">
         <div className="flex flex-col gap-2 shrink-0" style={{ width: "200px" }}>
-          {[["articles", "Articles"], ["marques", "Marques (sous-familles)"], ["virements", "Virements"], ["historique", "Historique des mouvements"], ["etat-stock", "État du stock"], ["import", "Import"], ["inventaire", "Inventaire (Excel)"], ["soldes", "Soldes"], ["reception", "Réception"], ...(lot5 && estAdmin ? [["caracteristiques", "Caractéristiques"]] : [])].map(([id, label]) => (
+          {(peutModifier
+            ? [["articles", "Articles"], ["marques", "Marques (sous-familles)"], ["virements", "Virements"], ["historique", "Historique des mouvements"], ["etat-stock", "État du stock"], ...(lot5 ? [["collections", "Stock par collection"]] : []), ...(estAdmin ? [["veille", "Articles en veille"]] : []), ["import", "Import"], ["inventaire", "Inventaire (Excel)"], ["soldes", "Soldes"], ["reception", "Réception"], ...(lot5 && estAdmin ? [["caracteristiques", "Caractéristiques"]] : [])]
+            : [["etat-stock", "État du stock"], ...(lot5 ? [["collections", "Stock par collection"]] : [])]
+          ).map(([id, label]) => (
             <button key={id} onClick={() => setTab(id)} className="px-4 py-2 rounded-lg text-sm font-medium text-left" style={tab === id ? { background: "#2B2320", color: "#FBF3EC" } : { background: "transparent", color: "#6B5D52", border: "1px solid #DDD3C4" }}>{label}</button>
           ))}
         </div>
@@ -367,6 +372,8 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
       )}
 
       {!loading && tab === "virements" && <VirementsSection articles={articles || []} onDone={load} />}
+      {!loading && tab === "collections" && lot5 && <StockParCollection />}
+      {!loading && tab === "veille" && estAdmin && <ArticlesEnVeille onChanged={load} />}
       {!loading && tab === "etat-stock" && <EtatStockSection articles={articles || []} brands={brands} estAdmin={estAdmin} />}
       {tab === "import" && <ImportSection brands={brands} onImported={load} />}
       {tab === "inventaire" && <InventaireSection brands={brands} onApplique={load} />}
@@ -1184,6 +1191,7 @@ function ImportSection({ brands, onImported }) {
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState("");
   const [resultat, setResultat] = useState(null);
+  const [collection, setCollection] = useState("");
 
   // Suggestion de mode par defaut selon la famille choisie — reste modifiable manuellement,
   // pour les familles a venir (bijoux, etc.) qui n'ont pas forcement besoin de pointures.
@@ -1216,12 +1224,13 @@ function ImportSection({ brands, onImported }) {
     setChargement(true); setErreur("");
     try {
       const res = await api.articles.importConfirmer({
-        marqueId, famille, modeQuantite, boutique,
+        marqueId, famille, modeQuantite, boutique, collection: collection.trim() || undefined,
         lignes: lignesEdit.map((l) => ({ designation: l.designation, articleId: l.articleId, prixVente: l.prixVente, quantites: l.quantites })),
       });
       setResultat(res);
       setApercu(null);
       setFichier(null);
+      setCollection("");
       onImported();
     } catch (e) { setErreur(e.message); } finally { setChargement(false); }
   };
@@ -1234,6 +1243,7 @@ function ImportSection({ brands, onImported }) {
     <div>
       <div className="rounded-2xl p-5 mb-6" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
         <p className="font-display text-lg font-semibold mb-4">Importer un arrivage (mise en stock)</p>
+        <ChampCollection valeur={collection} onChange={setCollection} />
         <div className="grid sm:grid-cols-4 gap-3 mb-4">
           <div>
             <label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Marque</label>
@@ -1793,6 +1803,7 @@ function ReceptionSection({ articles, onApplique }) {
   const [fournisseur, setFournisseur] = useState("");
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
+  const [collection, setCollection] = useState("");
 
   const [rechercheArticle, setRechercheArticle] = useState("");
   const [articleChoisi, setArticleChoisi] = useState(null);
@@ -1855,11 +1866,11 @@ function ReceptionSection({ articles, onApplique }) {
     setEnvoiEnCours(true); setErreur(""); setResultat(null);
     try {
       const rec = await api.receptions.creer({
-        fournisseur: fournisseur || undefined, reference: reference || undefined, boutique, notes: notes || undefined,
+        fournisseur: fournisseur || undefined, reference: reference || undefined, boutique, notes: notes || undefined, collection: collection.trim() || undefined,
         lignes: lignes.map(({ articleId, pointure, quantite, prixAchat, prixAchatEuro }) => ({ articleId, pointure, quantite, prixAchat, prixAchatEuro })),
       });
       setResultat(rec);
-      setLignes([]); setFournisseur(""); setReference(""); setNotes("");
+      setLignes([]); setFournisseur(""); setReference(""); setNotes(""); setCollection("");
       chargerHistorique();
       onApplique();
     } catch (e) { setErreur(e.message); } finally { setEnvoiEnCours(false); }
@@ -1869,6 +1880,7 @@ function ReceptionSection({ articles, onApplique }) {
     <div>
       <div className="rounded-2xl p-5 mb-6" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
         <p className="font-display text-lg font-semibold mb-4">Nouvelle réception</p>
+        <ChampCollection valeur={collection} onChange={setCollection} />
 
         <div className="grid sm:grid-cols-3 gap-3 mb-4">
           <div>
@@ -2012,6 +2024,106 @@ function ReceptionSection({ articles, onApplique }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// Collection de l'arrivage (lot 5) : à l'import ou à la réception, les articles concernés sont rattachés à cette collection.
+function ChampCollection({ valeur, onChange }) {
+  const { fonctions } = useAuth();
+  const [noms, setNoms] = useState([]);
+  useEffect(() => {
+    if (!fonctions?.lot5) return;
+    api.articles.stockParCollection().then((r) => setNoms((r.collections || []).map((c) => c.nom).filter((n) => n !== "Sans collection"))).catch(() => {});
+  }, [fonctions?.lot5]);
+  if (!fonctions?.lot5) return null;
+  return (
+    <div className="mb-4">
+      <label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Collection de cet arrivage (facultatif)</label>
+      <input list="liste-collections" value={valeur} onChange={(e) => onChange(e.target.value)} placeholder="Ex. Collection décembre 2026" style={inputStyle} />
+      <datalist id="liste-collections">{noms.map((n) => <option key={n} value={n} />)}</datalist>
+      <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Les articles de cet arrivage sont rattachés à cette collection (sauf ceux qui en ont déjà une). On la retrouve ensuite dans « Stock par collection ».</p>
+    </div>
+  );
+}
+
+// Nombre de paires par collection, puis par marque et par boutique.
+function StockParCollection() {
+  const [data, setData] = useState(null);
+  const [erreur, setErreur] = useState("");
+  const [ouvertes, setOuvertes] = useState({});
+  useEffect(() => { api.articles.stockParCollection().then(setData).catch((e) => setErreur(e.message)); }, []);
+  if (erreur) return <p className="text-sm" style={{ color: "#B04A3B" }}>{erreur}</p>;
+  if (!data) return <p className="text-sm" style={{ color: "#6B5D52" }}>Chargement…</p>;
+  const carte = { background: "#FFFFFF", border: "1px solid #EAE1D2" };
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <p className="text-sm"><strong>{fmt(data.total)}</strong> paires en stock · Angré <strong>{fmt(data.angre)}</strong> · Koumassi <strong>{fmt(data.koumassi)}</strong></p>
+        <button onClick={() => window.print()} className="px-3 py-1.5 rounded-lg text-xs font-medium no-print" style={{ border: "1px solid #DDD3C4" }}>Imprimer</button>
+      </div>
+      {data.enVeille > 0 && <p className="text-xs mb-4 px-3 py-2 rounded-lg" style={{ background: "#FDF3E3", color: "#A8823D" }}>{fmt(data.enVeille)} paires sont dans des articles en veille (comptées ci-dessous).</p>}
+      {data.collections.length === 0 && <p className="text-sm" style={{ color: "#6B5D52" }}>Aucun stock enregistré.</p>}
+      <div className="space-y-3">
+        {data.collections.map((c) => (
+          <div key={c.nom} className="rounded-2xl" style={carte}>
+            <button onClick={() => setOuvertes((o) => ({ ...o, [c.nom]: !o[c.nom] }))} className="w-full text-left px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <span className="font-medium">{c.nom} <span className="text-xs font-normal" style={{ color: "#6B5D52" }}>· {c.marques.length} marque{c.marques.length > 1 ? "s" : ""}</span></span>
+              <span className="text-sm"><strong>{fmt(c.paires)}</strong> paires <span className="text-xs" style={{ color: "#6B5D52" }}>(Angré {fmt(c.angre)} · Koumassi {fmt(c.koumassi)})</span></span>
+            </button>
+            {(ouvertes[c.nom] || false) && (
+              <div className="px-4 pb-4 overflow-x-auto" style={{ borderTop: "1px solid #EFE7D9" }}>
+                <table className="w-full text-sm mt-2" style={{ minWidth: 420 }}>
+                  <thead><tr className="text-left text-xs" style={{ color: "#6B5D52" }}><th className="py-1">Marque</th><th className="py-1 text-right">Modèles</th><th className="py-1 text-right">Angré</th><th className="py-1 text-right">Koumassi</th><th className="py-1 text-right">Total</th></tr></thead>
+                  <tbody>{c.marques.map((m) => (
+                    <tr key={m.nom} style={{ borderTop: "1px solid #F4EEE3" }}><td className="py-1">{m.nom}</td><td className="py-1 text-right">{fmt(m.modeles)}</td><td className="py-1 text-right">{fmt(m.angre)}</td><td className="py-1 text-right">{fmt(m.koumassi)}</td><td className="py-1 text-right font-medium">{fmt(m.paires)}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {!data.caracteristiqueConfiguree && <p className="text-xs mt-4" style={{ color: "#6B5D52" }}>Aucune collection n'est encore attribuée : choisis la collection à l'import ou à la réception, ou dans la fiche de chaque article.</p>}
+    </div>
+  );
+}
+
+// Articles en veille qui ont encore du stock en base : ni comptés à l'ancien inventaire, ni vendables en caisse.
+function ArticlesEnVeille({ onChanged }) {
+  const [data, setData] = useState(null);
+  const [erreur, setErreur] = useState("");
+  const [confirmer, setConfirmer] = useState(false);
+  const [info, setInfo] = useState("");
+  const charger = useCallback(() => { api.articles.enVeille().then(setData).catch((e) => setErreur(e.message)); }, []);
+  useEffect(() => { charger(); }, [charger]);
+  const reactiver = async () => {
+    setConfirmer(false);
+    try { const r = await api.articles.reactiverAvecStock(); setInfo(`${r.reactives} article(s) remis en vente.`); charger(); onChanged(); } catch (e) { setErreur(e.message); }
+  };
+  if (erreur) return <p className="text-sm" style={{ color: "#B04A3B" }}>{erreur}</p>;
+  if (!data) return <p className="text-sm" style={{ color: "#6B5D52" }}>Chargement…</p>;
+  const total = data.paires.angre + data.paires.koumassi;
+  return (
+    <div>
+      <div className="rounded-2xl p-4 mb-4" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
+        <p className="text-sm mb-1"><strong>{fmt(data.nbArticlesEnVeille)}</strong> article{data.nbArticlesEnVeille > 1 ? "s" : ""} en veille, dont <strong>{fmt(data.nbAvecStock)}</strong> avec du stock en base.</p>
+        <p className="text-sm"><strong>{fmt(total)}</strong> paires concernées · Angré {fmt(data.paires.angre)} · Koumassi {fmt(data.paires.koumassi)}</p>
+        <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>Un article en veille n'est pas proposé en caisse. S'il a du stock, ces paires peuvent expliquer un écart entre le stock de la base et le comptage physique.</p>
+        {data.nbAvecStock > 0 && <button onClick={() => setConfirmer(true)} className="mt-3 px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>Remettre en vente les {fmt(data.nbAvecStock)} articles qui ont du stock</button>}
+        {info && <p className="text-xs mt-2" style={{ color: "#3F6B4A" }}>{info}</p>}
+      </div>
+      {data.lignes.length > 0 && (
+        <div className="rounded-2xl overflow-x-auto" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
+          <table className="w-full text-sm" style={{ minWidth: 560 }}>
+            <thead><tr className="text-left text-xs" style={{ color: "#6B5D52" }}><th className="px-4 py-2">Article</th><th className="px-4 py-2">Marque</th><th className="px-4 py-2 text-right">Angré</th><th className="px-4 py-2 text-right">Koumassi</th></tr></thead>
+            <tbody>{data.lignes.map((l) => (
+              <tr key={l.id} style={{ borderTop: "1px solid #EFE7D9" }}><td className="px-4 py-2">{l.designation} <span className="text-xs" style={{ color: "#6B5D52" }}>{l.reference}</span></td><td className="px-4 py-2">{l.marque}</td><td className="px-4 py-2 text-right">{fmt(l.angre)}</td><td className="px-4 py-2 text-right">{fmt(l.koumassi)}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      {confirmer && <ConfirmModal title="Remettre en vente ?" message={`Les ${data.nbAvecStock} articles en veille qui ont du stock seront de nouveau proposés en caisse. Rien n'est supprimé.`} confirmLabel="Remettre en vente" onConfirm={reactiver} onCancel={() => setConfirmer(false)} />}
     </div>
   );
 }

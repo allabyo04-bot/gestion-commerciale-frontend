@@ -316,6 +316,9 @@ ajouterStock: (id, boutique, pointure, quantite) =>
       return data;
     },
     importConfirmer: (data) => request("/api/articles/import/confirmer", { method: "POST", body: data }),
+    stockParCollection: (famille = "Chaussure") => request(`/api/articles/stock-par-collection?famille=${encodeURIComponent(famille)}`),
+    enVeille: () => request("/api/articles/en-veille"),
+    reactiverAvecStock: () => request("/api/articles/reactiver-avec-stock", { method: "PUT" }),
   },
   inventaire: {
     // Télécharge la feuille de comptage Excel et déclenche le téléchargement dans le navigateur.
