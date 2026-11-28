@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Plus, Paperclip, Trash2, Check, X, FileText } from "lucide-react";
 import { api, recupererFichier } from "../api.js";
+import { lireFichier } from "../lireFichier.js";
 import { fmt } from "../constants.js";
 import { ErrorBanner, inputStyle, selectStyle, Field } from "../components/Shared.jsx";
 import CourrierObligation from "./CourrierObligation.jsx";
@@ -18,28 +19,6 @@ function Delai({ o }) {
   const j = o.joursRestants;
   const [texte, couleur] = j < 0 ? [`En retard de ${-j} jour${-j > 1 ? "s" : ""}`, "#B04A3B"] : j === 0 ? ["Aujourd'hui", "#B04A3B"] : j <= 7 ? [`Dans ${j} jour${j > 1 ? "s" : ""}`, "#B5762B"] : [`Dans ${j} jours`, "#3F6B4A"];
   return <span className="font-medium" style={{ color: couleur }}>{texte}</span>;
-}
-
-// Réduit les photos prises au téléphone (≈ 1600 px, JPEG) pour garder une base légère ; les PDF sont envoyés tels quels.
-function lireFichier(fichier) {
-  return new Promise((resolve, reject) => {
-    const lecteur = new FileReader();
-    lecteur.onerror = () => reject(new Error("Lecture du fichier impossible."));
-    lecteur.onload = () => {
-      const url = String(lecteur.result);
-      if (!fichier.type.startsWith("image/")) return resolve({ mime: fichier.type, donnees: url.split(",")[1] });
-      const img = new Image();
-      img.onerror = () => reject(new Error("Image illisible."));
-      img.onload = () => {
-        const echelle = Math.min(1, 1600 / Math.max(img.width, img.height));
-        const c = document.createElement("canvas"); c.width = Math.round(img.width * echelle); c.height = Math.round(img.height * echelle);
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        resolve({ mime: "image/jpeg", donnees: c.toDataURL("image/jpeg", 0.8).split(",")[1] });
-      };
-      img.src = url;
-    };
-    lecteur.readAsDataURL(fichier);
-  });
 }
 
 function Formulaire({ initial, types, onSauve, onFermer }) {

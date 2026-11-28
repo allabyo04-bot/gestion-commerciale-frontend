@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { api } from "../api.js";
+import { api, recupererFichier } from "../api.js";
+import { lireFichier } from "../lireFichier.js";
 import { fmt } from "../constants.js";
 import { ErrorBanner, selectStyle } from "../components/Shared.jsx";
 import BonsAchat from "./BonsAchatView.jsx";
@@ -38,12 +39,13 @@ export default function FournisseursSection() {
     <div>
       <ErrorBanner error={error} onClose={() => setError("")} />
       <div className="flex gap-2 mb-6 flex-wrap">
-        {[["situation", "Situation"], ["commandes", "Commandes"], ["bons-achat", "Bons d'achat"], ["fournisseurs", "Fournisseurs"], ["tresorerie", "Trésorerie"]].map(([id, l]) => (
+        {[["situation", "Situation"], ["commandes", "Commandes"], ["factures", "Factures d'achat"], ["bons-achat", "Bons d'achat"], ["fournisseurs", "Fournisseurs"], ["tresorerie", "Trésorerie"]].map(([id, l]) => (
           <button key={id} onClick={() => setTab(id)} className="px-4 py-2 rounded-full text-sm font-medium" style={pill(tab === id)}>{l}</button>
         ))}
       </div>
       {tab === "situation" && <Situation fournisseurs={fournisseurs} alertes={alertes} onError={setError} />}
       {tab === "commandes" && <Commandes fournisseurs={fournisseurs.filter((f) => f.actif)} onChanged={charger} onError={setError} />}
+      {tab === "factures" && <FacturesAchat fournisseurs={fournisseurs} onError={setError} />}
       {tab === "bons-achat" && <BonsAchat fournisseurs={fournisseurs} onError={setError} />}
       {tab === "fournisseurs" && <ListeFournisseurs fournisseurs={fournisseurs} onChanged={charger} onError={setError} />}
       {tab === "tresorerie" && <Tresorerie onError={setError} />}
@@ -208,6 +210,7 @@ function Commandes({ fournisseurs, onChanged, onError }) {
               <span className="text-xs flex gap-4" style={{ color: C.doux }}>
                 <span>{fmt(c.livre)} / {fmt(c.quantite)} paires ({pc(c.pourcentageLivre)})</span>
                 <span>Payé {fmt(c.paye)} / {fmt(c.montantTotal)} F</span>
+                {c.factures?.length > 0 && <span>{c.factures.length} facture{c.factures.length > 1 ? "s" : ""}</span>}
                 {c.echeances.some((e) => e.statut === "EN_RETARD") && puce("EN_RETARD")}
               </span>
             </button>
@@ -298,8 +301,103 @@ function DetailCommande({ c, onChanged, onError }) {
         {ech.unite === "%" && ech.valeur && <p className="text-xs mt-1" style={{ color: C.doux }}>= {fmt(montantEch)} F sur {fmt(c.montantTotal)} F</p>}
       </div>
 
+      <BlocFactures c={c} agir={agir} onError={onError} />
+
       <div className="lg:col-span-3 flex justify-end">
         <button className="text-xs underline" style={{ color: "#B04A3B" }} onClick={() => window.confirm("Supprimer cette commande et tout son suivi ?") && agir(() => api.fournisseurs.supprimerCommande(c.id))}>Supprimer la commande</button>
+      </div>
+    </div>
+  );
+}
+
+// Factures d'achat d'une commande : numéro, date, montant et photo ou PDF de la facture du fournisseur.
+function PiecesFacture({ f, agir, onError }) {
+  const voir = async (p) => { try { window.open(URL.createObjectURL(await recupererFichier(`/api/fournisseurs/pieces-facture/${p.id}`)), "_blank"); } catch (e) { onError(e.message); } };
+  const joindre = async (e) => {
+    const fichier = e.target.files?.[0]; e.target.value = "";
+    if (!fichier) return;
+    agir(async () => { const { mime, donnees } = await lireFichier(fichier); await api.fournisseurs.ajouterPieceFacture(f.id, { nom: fichier.name, mime, donnees }); });
+  };
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      {f.pieces?.map((p) => (
+        <span key={p.id} className="inline-flex items-center gap-1 rounded px-1.5 py-0.5" style={{ background: "#F1E9DC" }}>
+          <button type="button" onClick={() => voir(p)}>📎 {p.nom}</button>
+          <button type="button" style={{ color: "#B04A3B" }} onClick={() => window.confirm("Retirer cette pièce jointe ?") && agir(() => api.fournisseurs.supprimerPieceFacture(p.id))}>✕</button>
+        </span>
+      ))}
+      <label className="cursor-pointer underline" style={{ color: C.accent }}>{f.pieces?.length ? "Ajouter" : "Joindre la facture"}<input type="file" accept="image/*,application/pdf" onChange={joindre} className="hidden" /></label>
+    </span>
+  );
+}
+
+function BlocFactures({ c, agir, onError }) {
+  const [fac, setFac] = useState({ numero: "", montant: "", dateFacture: iso(), notes: "" });
+  const champ = { border: "1px solid #DDD3C4" };
+  const ecart = c.facture - c.montantTotal;
+  return (
+    <div className="lg:col-span-3 pt-3" style={{ borderTop: "1px solid #EFE7D9" }}>
+      <p className="font-medium mb-2">Factures d'achat — total facturé : {fmt(c.facture)} F{c.factures.length > 0 && ecart !== 0 ? <span className="text-xs font-normal" style={{ color: "#A8823D" }}> (écart de {fmt(Math.abs(ecart))} F {ecart > 0 ? "au-dessus" : "en dessous"} du montant de la commande)</span> : null}</p>
+      {c.factures.map((f) => (
+        <div key={f.id} className="flex flex-wrap justify-between items-center gap-2 text-xs py-1">
+          <span>{jour(f.dateFacture)} · {f.numero ? `n° ${f.numero} · ` : ""}{fmt(f.montant)} F{f.notes ? ` · ${f.notes}` : ""}</span>
+          <span className="flex items-center gap-3"><PiecesFacture f={f} agir={agir} onError={onError} />
+            <button style={{ color: "#B04A3B" }} onClick={() => window.confirm("Supprimer cette facture et ses pièces jointes ?") && agir(() => api.fournisseurs.supprimerLigne("factures", f.id))}>✕</button></span>
+        </div>
+      ))}
+      <div className="flex gap-1.5 mt-2 flex-wrap">
+        <input placeholder="N° de facture" value={fac.numero} onChange={(e) => setFac({ ...fac, numero: e.target.value })} className="w-36 px-2 py-1 rounded" style={champ} />
+        <input placeholder="Montant F" value={fac.montant} inputMode="numeric" onChange={(e) => setFac({ ...fac, montant: chiffres(e.target.value) })} className="w-28 px-2 py-1 rounded" style={champ} />
+        <input type="date" value={fac.dateFacture} onChange={(e) => setFac({ ...fac, dateFacture: e.target.value })} className="px-2 py-1 rounded" style={champ} />
+        <input placeholder="Note" value={fac.notes} onChange={(e) => setFac({ ...fac, notes: e.target.value })} className="flex-1 min-w-24 px-2 py-1 rounded" style={champ} />
+        <button className="px-3 py-1 rounded text-xs" style={{ background: C.accent, color: "#FBF3EC" }}
+          onClick={() => fac.montant && agir(async () => { await api.fournisseurs.ajouterLigne(c.id, "factures", { ...fac, montant: Number(fac.montant) }); setFac({ ...fac, numero: "", montant: "", notes: "" }); })}>Ajouter la facture</button>
+      </div>
+    </div>
+  );
+}
+
+// Onglet « Factures d'achat » : toutes les factures, par fournisseur et par période, avec la pièce jointe.
+function FacturesAchat({ fournisseurs, onError }) {
+  const [filtre, setFiltre] = useState("");
+  const [du, setDu] = useState("");
+  const [au, setAu] = useState("");
+  const [liste, setListe] = useState([]);
+  const charger = useCallback(async () => {
+    try { setListe(await api.fournisseurs.factures({ ...(filtre ? { fournisseurId: filtre } : {}), ...(du ? { du } : {}), ...(au ? { au } : {}) })); } catch (e) { onError(e.message); }
+  }, [filtre, du, au, onError]);
+  useEffect(() => { charger(); }, [charger]);
+  const agir = async (fn) => { try { await fn(); charger(); } catch (e) { onError(e.message); } };
+  const total = liste.reduce((s, f) => s + f.montant, 0);
+  const sansPiece = liste.filter((f) => !f.pieces?.length).length;
+  return (
+    <div>
+      <div className="flex items-center gap-2 mb-4 flex-wrap">
+        <select value={filtre} onChange={(e) => setFiltre(e.target.value)} style={selectStyle}>
+          <option value="">Tous les fournisseurs</option>
+          {fournisseurs.map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}
+        </select>
+        <label className="text-xs" style={{ color: C.doux }}>Du <input type="date" value={du} onChange={(e) => setDu(e.target.value)} className="px-2 py-1 rounded ml-1" style={{ border: "1px solid #DDD3C4" }} /></label>
+        <label className="text-xs" style={{ color: C.doux }}>au <input type="date" value={au} onChange={(e) => setAu(e.target.value)} className="px-2 py-1 rounded ml-1" style={{ border: "1px solid #DDD3C4" }} /></label>
+        <span className="ml-auto text-sm"><strong>{liste.length}</strong> facture{liste.length > 1 ? "s" : ""} · <strong>{fmt(total)} F</strong>{sansPiece > 0 ? <span className="text-xs" style={{ color: "#A8823D" }}> · {sansPiece} sans pièce jointe</span> : null}</span>
+      </div>
+      <div className="rounded-2xl overflow-x-auto" style={cadre}>
+        <table className="w-full text-sm" style={{ minWidth: 720 }}>
+          <thead><tr className="text-left text-xs" style={{ color: C.doux }}><th className="px-4 py-2">Date</th><th className="px-4 py-2">Fournisseur</th><th className="px-4 py-2">N° facture</th><th className="px-4 py-2">Commande</th><th className="px-4 py-2 text-right">Montant</th><th className="px-4 py-2">Pièce jointe</th></tr></thead>
+          <tbody>
+            {liste.map((f) => (
+              <tr key={f.id} style={{ borderTop: "1px solid #EFE7D9" }}>
+                <td className="px-4 py-2 whitespace-nowrap">{jour(f.dateFacture)}</td>
+                <td className="px-4 py-2">{f.fournisseur}</td>
+                <td className="px-4 py-2">{f.numero || "—"}</td>
+                <td className="px-4 py-2">{f.commande}</td>
+                <td className="px-4 py-2 text-right whitespace-nowrap">{fmt(f.montant)} F</td>
+                <td className="px-4 py-2 text-xs"><PiecesFacture f={f} agir={agir} onError={onError} /></td>
+              </tr>
+            ))}
+            {liste.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-sm" style={{ color: C.doux }}>Aucune facture pour cette sélection. On les saisit dans le détail d'une commande.</td></tr>}
+          </tbody>
+        </table>
       </div>
     </div>
   );
