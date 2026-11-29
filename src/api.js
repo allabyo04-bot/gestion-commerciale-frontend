@@ -325,9 +325,9 @@ ajouterStock: (id, boutique, pointure, quantite) =>
   },
   inventaire: {
     // Télécharge la feuille de comptage Excel et déclenche le téléchargement dans le navigateur.
-    export: async ({ boutique, marqueId, famille }) => {
+    export: async ({ boutique, marqueId, famille, avecVeille }) => {
       const token = localStorage.getItem("gc_token");
-      const qs = new URLSearchParams({ boutique, ...(marqueId ? { marqueId } : {}), ...(famille ? { famille } : {}) }).toString();
+      const qs = new URLSearchParams({ boutique, ...(marqueId ? { marqueId } : {}), ...(famille ? { famille } : {}), ...(avecVeille ? { avecVeille: "1" } : {}) }).toString();
       const res = await fetch(`${API_URL}/api/inventaire/export?${qs}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });

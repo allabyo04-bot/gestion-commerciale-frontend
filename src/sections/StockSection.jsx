@@ -379,7 +379,7 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
       {!loading && tab === "veille" && estAdmin && stockCol && <ArticlesEnVeille onChanged={load} />}
       {!loading && tab === "etat-stock" && <EtatStockSection articles={articles || []} brands={brands} estAdmin={estAdmin} />}
       {tab === "import" && <ImportSection brands={brands} onImported={load} />}
-      {tab === "inventaire" && <InventaireSection brands={brands} onApplique={load} />}
+      {tab === "inventaire" && <InventaireSection brands={brands} onApplique={load} stockCol={stockCol} />}
       {tab === "soldes" && <SoldesSection brands={brands} />}
       {tab === "reception" && <ReceptionSection articles={articles} onApplique={load} />}
         </div>
@@ -1367,7 +1367,8 @@ function ImportSection({ brands, onImported }) {
 // on télécharge une feuille Excel avec le stock système, on la remplit à la main pendant
 // le comptage physique, puis on la réimporte pour appliquer les écarts.
 // ------------------------------------------------------------
-function InventaireSection({ brands, onApplique }) {
+function InventaireSection({ brands, onApplique, stockCol }) {
+  const [avecVeille, setAvecVeille] = useState(false);
   const [boutique, setBoutique] = useState(BOUTIQUES[0]);
   const [marqueId, setMarqueId] = useState("");
   const [famille, setFamille] = useState("");
@@ -1387,7 +1388,7 @@ function InventaireSection({ brands, onApplique }) {
   const telecharger = async () => {
     setTelechargement(true); setErreur("");
     try {
-      await api.inventaire.export({ boutique, marqueId: marqueId || undefined, famille: famille || undefined });
+      await api.inventaire.export({ boutique, marqueId: marqueId || undefined, famille: famille || undefined, avecVeille });
     } catch (e) { setErreur(e.message); } finally { setTelechargement(false); }
   };
 
@@ -1458,6 +1459,12 @@ function InventaireSection({ brands, onApplique }) {
             </select>
           </div>
         </div>
+        {stockCol && (
+          <label className="flex items-center gap-2 text-sm mb-3" style={{ color: "#6B5D52" }}>
+            <input type="checkbox" checked={avecVeille} onChange={(e) => setAvecVeille(e.target.checked)} />
+            Inclure les articles en veille qui ont du stock (statut « En veille »)
+          </label>
+        )}
         <button onClick={telecharger} disabled={telechargement} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC", opacity: telechargement ? 0.6 : 1 }}>
           {telechargement ? "Génération..." : "⬇ Télécharger la feuille Excel"}
         </button>
