@@ -19,6 +19,12 @@ function totalStock(article) {
 function totalStockBoutique(article, boutique) {
   return (article.stocks || []).filter((s) => s.boutique === boutique).reduce((s2, i) => s2 + i.quantite, 0);
 }
+// Profil « consultation » rattaché à une boutique : il ne voit que le stock de SA boutique (le serveur n'envoie d'ailleurs pas l'autre).
+function useBoutiquesVisibles() {
+  const { user, permissions } = useAuth();
+  const limite = !user?.role?.systeme && permissions?.stockLecture && !permissions?.stock && BOUTIQUES.includes(user?.boutique);
+  return limite ? [user.boutique] : BOUTIQUES;
+}
 function uidLocal() { return `tmp_${Date.now()}_${Math.floor(Math.random() * 10000)}`; }
 
 export default function StockSection() {
@@ -724,6 +730,7 @@ function ReglagesStockBas({ parametres, onMaj }) {
 const SEUIL_BIENTOT_EPUISE = 3;
 
 function EtatStockSection({ articles, brands = [], estAdmin }) {
+  const BOUTIQUES = useBoutiquesVisibles();
   const [filtreFamille, setFiltreFamille] = useState("Tous");
   const [filtreQuantite, setFiltreQuantite] = useState("tous");
   const [filtreActif, setFiltreActif] = useState("tous");
@@ -2067,6 +2074,7 @@ function ChampCollection({ valeur, onChange }) {
 // Nombre de paires par collection, puis par marque et par boutique.
 function StockParCollection() {
   const { user } = useAuth();
+  const BV = useBoutiquesVisibles();
   const estAdmin = !!user?.role?.systeme;
   const [data, setData] = useState(null);
   const [erreur, setErreur] = useState("");
@@ -2085,7 +2093,7 @@ function StockParCollection() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <p className="text-sm"><strong>{fmt(data.total)}</strong> paires en stock · Angré <strong>{fmt(data.angre)}</strong> · Koumassi <strong>{fmt(data.koumassi)}</strong></p>
+        <p className="text-sm"><strong>{fmt(data.total)}</strong> paires en stock{BV.includes("Angré") && <> · Angré <strong>{fmt(data.angre)}</strong></>}{BV.includes("Koumassi") && <> · Koumassi <strong>{fmt(data.koumassi)}</strong></>}</p>
         <button onClick={() => window.print()} className="px-3 py-1.5 rounded-lg text-xs font-medium no-print" style={{ border: "1px solid #DDD3C4" }}>Imprimer</button>
       </div>
       {data.enVeille > 0 && <p className="text-xs mb-4 px-3 py-2 rounded-lg" style={{ background: "#FDF3E3", color: "#A8823D" }}>{fmt(data.enVeille)} paires sont dans des articles en veille (comptées ci-dessous).</p>}
@@ -2095,14 +2103,14 @@ function StockParCollection() {
           <div key={c.nom} className="rounded-2xl" style={carte}>
             <button onClick={() => setOuvertes((o) => ({ ...o, [c.nom]: !o[c.nom] }))} className="w-full text-left px-4 py-3 flex flex-wrap items-center justify-between gap-3">
               <span className="font-medium">{c.nom} <span className="text-xs font-normal" style={{ color: "#6B5D52" }}>· {c.marques.length} marque{c.marques.length > 1 ? "s" : ""}</span></span>
-              <span className="text-sm"><strong>{fmt(c.paires)}</strong> paires <span className="text-xs" style={{ color: "#6B5D52" }}>(Angré {fmt(c.angre)} · Koumassi {fmt(c.koumassi)})</span></span>
+              <span className="text-sm"><strong>{fmt(c.paires)}</strong> paires <span className="text-xs" style={{ color: "#6B5D52" }}>({BV.map((b) => `${b} ${fmt(b === "Angré" ? c.angre : c.koumassi)}`).join(" · ")})</span></span>
             </button>
             {(ouvertes[c.nom] || false) && (
               <div className="px-4 pb-4 overflow-x-auto" style={{ borderTop: "1px solid #EFE7D9" }}>
                 <table className="w-full text-sm mt-2" style={{ minWidth: 420 }}>
-                  <thead><tr className="text-left text-xs" style={{ color: "#6B5D52" }}><th className="py-1">Marque</th><th className="py-1 text-right">Modèles</th><th className="py-1 text-right">Angré</th><th className="py-1 text-right">Koumassi</th><th className="py-1 text-right">Total</th></tr></thead>
+                  <thead><tr className="text-left text-xs" style={{ color: "#6B5D52" }}><th className="py-1">Marque</th><th className="py-1 text-right">Modèles</th>{BV.map((b) => <th key={b} className="py-1 text-right">{b}</th>)}<th className="py-1 text-right">Total</th></tr></thead>
                   <tbody>{c.marques.map((m) => (
-                    <tr key={m.nom} style={{ borderTop: "1px solid #F4EEE3" }}><td className="py-1">{m.nom}{estAdmin && c.nom === "Sans collection" && <button onClick={() => rattacher(m)} className="ml-2 text-xs underline" style={{ color: "#8C3B2E" }}>Nommer la collection</button>}</td><td className="py-1 text-right">{fmt(m.modeles)}</td><td className="py-1 text-right">{fmt(m.angre)}</td><td className="py-1 text-right">{fmt(m.koumassi)}</td><td className="py-1 text-right font-medium">{fmt(m.paires)}</td></tr>
+                    <tr key={m.nom} style={{ borderTop: "1px solid #F4EEE3" }}><td className="py-1">{m.nom}{estAdmin && c.nom === "Sans collection" && <button onClick={() => rattacher(m)} className="ml-2 text-xs underline" style={{ color: "#8C3B2E" }}>Nommer la collection</button>}</td><td className="py-1 text-right">{fmt(m.modeles)}</td>{BV.map((b) => <td key={b} className="py-1 text-right">{fmt(b === "Angré" ? m.angre : m.koumassi)}</td>)}<td className="py-1 text-right font-medium">{fmt(m.paires)}</td></tr>
                   ))}</tbody>
                 </table>
                 {estAdmin && c.nom === "Sans collection" && <button onClick={() => rattacher(null)} className="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>Nommer la collection de tous ces articles</button>}
@@ -2157,6 +2165,7 @@ function ArticlesEnVeille({ onChanged }) {
 
 // Recherche d'un article en consultation : par marque, collection ou nom ; stock par boutique et par pointure ; comptage physique.
 function RechercheStock({ articles, brands }) {
+  const BOUTIQUES = useBoutiquesVisibles();
   const [q, setQ] = useState("");
   const [marqueId, setMarqueId] = useState("");
   const [collection, setCollection] = useState("");
@@ -2186,14 +2195,14 @@ function RechercheStock({ articles, brands }) {
         <select value={marqueId} onChange={(e) => setMarqueId(e.target.value)} style={selectStyle}><option value="">Toutes les marques</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.nom}</option>)}</select>
         <select value={collection} onChange={(e) => setCollection(e.target.value)} style={selectStyle}><option value="">Toutes les collections</option>{collections.map((c) => <option key={c} value={c}>{c}</option>)}<option value="__aucune">Sans collection</option></select>
       </div>
-      <p className="text-sm mb-4">{filtreActif ? "Sélection" : "Tout le stock"} : <strong>{fmt(filtres.length)}</strong> article{filtres.length > 1 ? "s" : ""} · <strong>{fmt(totalAng + totalKou)}</strong> paires · Angré <strong>{fmt(totalAng)}</strong> · Koumassi <strong>{fmt(totalKou)}</strong></p>
+      <p className="text-sm mb-4">{filtreActif ? "Sélection" : "Tout le stock"} : <strong>{fmt(filtres.length)}</strong> article{filtres.length > 1 ? "s" : ""} · <strong>{fmt(totalAng + totalKou)}</strong> paires{BOUTIQUES.map((b) => <span key={b}> · {b} <strong>{fmt(b === "Angré" ? totalAng : totalKou)}</strong></span>)}</p>
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         <div className="space-y-2">
           {filtres.slice(0, 60).map((a) => (
             <button key={a.id} onClick={() => setChoisiId(a.id)} className="w-full text-left rounded-xl px-4 py-3" style={{ background: choisiId === a.id ? "#F6EFE0" : "#FFFFFF", border: "1px solid #EAE1D2", opacity: a.actif === false ? 0.6 : 1 }}>
               <p className="text-sm font-medium">{a.designation}{a.actif === false && <span className="text-xs ml-2 px-2 py-0.5 rounded-full" style={{ background: "#DDD3C4", color: "#6B5D52" }}>En veille</span>}</p>
               <p className="text-xs" style={{ color: "#6B5D52" }}>{nomMarque(a.marqueId)}{a.collection ? ` · ${a.collection}` : ""} · {a.reference}</p>
-              <p className="text-xs mt-1">Angré <strong>{totalStockBoutique(a, "Angré")}</strong> · Koumassi <strong>{totalStockBoutique(a, "Koumassi")}</strong></p>
+              <p className="text-xs mt-1">{BOUTIQUES.map((b, i) => <span key={b}>{i > 0 ? " · " : ""}{b} <strong>{totalStockBoutique(a, b)}</strong></span>)}</p>
             </button>
           ))}
           {filtres.length > 60 && <p className="text-xs" style={{ color: "#6B5D52" }}>Les 60 premiers résultats sont affichés : précise la recherche.</p>}
@@ -2207,6 +2216,7 @@ function RechercheStock({ articles, brands }) {
 
 // Stock d'un article par pointure et par boutique, ce qui a été enregistré en entrée, et comptage physique sans modification du stock.
 function DetailStockArticle({ article, marque }) {
+  const BOUTIQUES = useBoutiquesVisibles();
   const { user } = useAuth();
   const boutiqueParDefaut = BOUTIQUES.includes(user?.boutique) ? user.boutique : BOUTIQUES[0];
   const [entrees, setEntrees] = useState(null);
@@ -2296,6 +2306,7 @@ function DetailStockArticle({ article, marque }) {
 
 // Comptage rapide d'une marque entière : un total de paires par article, dans une seule page.
 function CompterMarque({ articles, brands }) {
+  const BOUTIQUES = useBoutiquesVisibles();
   const { user } = useAuth();
   const estAdminUser = !!user?.role?.systeme;
   const [boutique, setBoutique] = useState(BOUTIQUES.includes(user?.boutique) ? user.boutique : BOUTIQUES[0]);
