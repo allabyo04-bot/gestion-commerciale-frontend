@@ -147,8 +147,8 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
       <div className="flex gap-6 items-start">
         <div className="flex flex-col gap-2 shrink-0" style={{ width: "200px" }}>
           {(peutModifier
-            ? [["articles", "Articles"], ["marques", "Marques (sous-familles)"], ["virements", "Virements"], ["historique", "Historique des mouvements"], ["etat-stock", "État du stock"], ...(stockCol ? [["recherche", "Rechercher un article"], ["collections", "Stock par collection"]] : []), ...(estAdmin && stockCol ? [["veille", "Articles en veille"]] : []), ["import", "Import"], ["inventaire", "Inventaire (Excel)"], ["soldes", "Soldes"], ["reception", "Réception"], ...(lot5 && estAdmin ? [["caracteristiques", "Caractéristiques"]] : [])]
-            : [["etat-stock", "État du stock"], ...(stockCol ? [["recherche", "Rechercher un article"], ["collections", "Stock par collection"]] : [])]
+            ? [["articles", "Articles"], ["marques", "Marques (sous-familles)"], ["virements", "Virements"], ["historique", "Historique des mouvements"], ["etat-stock", "État du stock"], ...(stockCol ? [["recherche", "Rechercher un article"], ["compter", "Compter une marque"], ["ecarts", "Écarts signalés"], ["collections", "Stock par collection"]] : []), ...(estAdmin && stockCol ? [["veille", "Articles en veille"]] : []), ["import", "Import"], ["inventaire", "Inventaire (Excel)"], ["soldes", "Soldes"], ["reception", "Réception"], ...(lot5 && estAdmin ? [["caracteristiques", "Caractéristiques"]] : [])]
+            : [["etat-stock", "État du stock"], ...(stockCol ? [["recherche", "Rechercher un article"], ["compter", "Compter une marque"], ["ecarts", "Écarts signalés"], ["collections", "Stock par collection"]] : [])]
           ).map(([id, label]) => (
             <button key={id} onClick={() => setTab(id)} className="px-4 py-2 rounded-lg text-sm font-medium text-left" style={tab === id ? { background: "#2B2320", color: "#FBF3EC" } : { background: "transparent", color: "#6B5D52", border: "1px solid #DDD3C4" }}>{label}</button>
           ))}
@@ -375,6 +375,8 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
 
       {!loading && tab === "virements" && <VirementsSection articles={articles || []} onDone={load} />}
       {!loading && tab === "recherche" && stockCol && <RechercheStock articles={articles || []} brands={brands} />}
+      {!loading && tab === "compter" && stockCol && <CompterMarque articles={articles || []} brands={brands} />}
+      {!loading && tab === "ecarts" && stockCol && <EcartsSignales estAdmin={estAdmin} onChanged={load} />}
       {!loading && tab === "collections" && stockCol && <StockParCollection />}
       {!loading && tab === "veille" && estAdmin && stockCol && <ArticlesEnVeille onChanged={load} />}
       {!loading && tab === "etat-stock" && <EtatStockSection articles={articles || []} brands={brands} estAdmin={estAdmin} />}
@@ -2214,14 +2216,20 @@ function DetailStockArticle({ article, marque }) {
   const [erreur, setErreur] = useState("");
   const [envoi, setEnvoi] = useState(false);
   useEffect(() => { api.articles.entrees(article.id).then(setEntrees).catch(() => setEntrees([])); }, [article.id]);
-  useEffect(() => { setSaisie({}); setResultat(null); setErreur(""); }, [boutique]);
+  useEffect(() => { setSaisie({}); setTotalSaisi(""); setResultat(null); setErreur(""); }, [boutique]);
   const pointures = useMemo(() => {
     const ensemble = new Set((article.stocks || []).map((s) => s.pointure || ""));
     return [...ensemble].sort((a, b) => (parseFloat(a) || 0) - (parseFloat(b) || 0));
   }, [article]);
-  const lib = (p) => p || "Unique";
+  const lib = (p) => (p === "TOTAL" ? "Total" : p || "Unique");
   const qte = (b, p) => (article.stocks || []).filter((s) => s.boutique === b && (s.pointure || "") === p).reduce((t, s) => t + s.quantite, 0);
   const jourFr = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const [totalSaisi, setTotalSaisi] = useState("");
+  const enregistrerTotal = async () => {
+    if (totalSaisi === "") { setErreur("Saisis le total de paires comptées."); return; }
+    setEnvoi(true); setErreur("");
+    try { setResultat(await api.articles.comptage(article.id, { boutique, total: Number(totalSaisi) })); } catch (e) { setErreur(e.message); } finally { setEnvoi(false); }
+  };
   const enregistrer = async () => {
     const lignes = pointures.filter((p) => saisie[p] !== undefined && saisie[p] !== "").map((p) => ({ pointure: p, compte: Number(saisie[p]) }));
     if (lignes.length === 0) { setErreur("Saisis au moins une quantité comptée."); return; }
@@ -2256,6 +2264,17 @@ function DetailStockArticle({ article, marque }) {
       <p className="text-sm font-medium mb-1">Je compte les paires que j'ai vraiment</p>
       <p className="text-xs mb-2" style={{ color: "#6B5D52" }}>Ton comptage ne change pas le stock. S'il y a un écart avec le logiciel, il est signalé à l'administratrice.</p>
       <div className="flex items-center gap-2 mb-2"><span className="text-xs">Boutique</span><select value={boutique} onChange={(e) => setBoutique(e.target.value)} style={selectStyle}>{BOUTIQUES.map((b) => <option key={b}>{b}</option>)}</select></div>
+      {pointures.length > 1 && (
+        <div className="mb-3 p-3 rounded-lg" style={{ background: "#FAF5EA" }}>
+          <p className="text-xs mb-1"><strong>Comptage rapide</strong> : le total de paires de cet article, sans le détail.</p>
+          <div className="flex items-center gap-2">
+            <input type="number" min="0" inputMode="numeric" value={totalSaisi} onChange={(e) => { setTotalSaisi(e.target.value); setResultat(null); }} className="w-20 px-2 py-1 rounded text-center" style={{ border: "1px solid #DDD3C4" }} />
+            <button onClick={enregistrerTotal} disabled={envoi} className="px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#6B5D52", color: "#FBF3EC" }}>Valider le total</button>
+          </div>
+          <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>S'il y a un écart, compte ensuite pointure par pointure ci-dessous pour le préciser.</p>
+        </div>
+      )}
+      <p className="text-xs mb-1" style={{ color: "#6B5D52" }}>Ou compte pointure par pointure :</p>
       <div className="flex flex-wrap gap-2 mb-3">
         {pointures.map((p) => (
           <label key={p} className="text-xs text-center"><span className="block mb-0.5">{lib(p)}</span><input type="number" min="0" inputMode="numeric" value={saisie[p] ?? ""} onChange={(e) => { setSaisie({ ...saisie, [p]: e.target.value }); setResultat(null); }} className="w-14 px-1 py-1 rounded text-center" style={{ border: "1px solid #DDD3C4" }} /></label>
@@ -2268,6 +2287,159 @@ function DetailStockArticle({ article, marque }) {
           <table className="w-full"><thead><tr className="text-left text-xs" style={{ color: "#6B5D52" }}><th className="py-1">Pointure</th><th className="py-1 text-right">Logiciel</th><th className="py-1 text-right">Compté</th><th className="py-1 text-right">Écart</th></tr></thead>
             <tbody>{resultat.lignes.map((l) => (<tr key={l.pointure} style={{ borderTop: "1px solid #F4EEE3" }}><td className="py-1">{lib(l.pointure)}</td><td className="py-1 text-right">{l.systeme}</td><td className="py-1 text-right">{l.compte}</td><td className="py-1 text-right font-medium" style={{ color: l.ecart === 0 ? "#3F6B4A" : "#B04A3B" }}>{l.ecart > 0 ? `+${l.ecart}` : l.ecart}</td></tr>))}</tbody></table>
           <p className="text-xs mt-2" style={{ color: resultat.nbEcarts ? "#B04A3B" : "#3F6B4A" }}>{resultat.nbEcarts ? `${resultat.nbEcarts} écart(s) signalé(s) à l'administratrice. Le stock n'a pas été modifié.` : "Aucun écart : le logiciel et ton comptage concordent."}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+// Comptage rapide d'une marque entière : un total de paires par article, dans une seule page.
+function CompterMarque({ articles, brands }) {
+  const { user } = useAuth();
+  const estAdminUser = !!user?.role?.systeme;
+  const [boutique, setBoutique] = useState(BOUTIQUES.includes(user?.boutique) ? user.boutique : BOUTIQUES[0]);
+  const [marqueId, setMarqueId] = useState("");
+  const [collection, setCollection] = useState("");
+  const [saisie, setSaisie] = useState({});
+  const [resultat, setResultat] = useState(null);
+  const [erreur, setErreur] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const collections = useMemo(() => [...new Set(articles.map((a) => a.collection).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr", { numeric: true })), [articles]);
+  const lignes = useMemo(() => {
+    if (!marqueId) return [];
+    return articles
+      .filter((a) => a.actif !== false && a.marqueId === marqueId && (!collection || (collection === "__aucune" ? !a.collection : a.collection === collection)))
+      .sort((a, b) => a.designation.localeCompare(b.designation, "fr", { numeric: true }));
+  }, [articles, marqueId, collection]);
+  useEffect(() => { setSaisie({}); setResultat(null); setErreur(""); }, [boutique, marqueId, collection]);
+  const nbSaisis = Object.values(saisie).filter((v) => v !== "" && v !== undefined).length;
+  const totalLogiciel = lignes.reduce((t, a) => t + totalStockBoutique(a, boutique), 0);
+  const totalCompte = lignes.reduce((t, a) => t + (saisie[a.id] === "" || saisie[a.id] === undefined ? 0 : Number(saisie[a.id])), 0);
+  const envoyer = async () => {
+    const l = lignes.filter((a) => saisie[a.id] !== "" && saisie[a.id] !== undefined).map((a) => ({ articleId: a.id, compte: Number(saisie[a.id]) }));
+    if (!l.length) { setErreur("Saisis au moins une quantité comptée."); return; }
+    setEnvoi(true); setErreur("");
+    try { setResultat(await api.articles.comptageMarque({ boutique, lignes: l })); } catch (e) { setErreur(e.message); } finally { setEnvoi(false); }
+  };
+  return (
+    <div>
+      <p className="text-sm mb-3" style={{ color: "#6B5D52" }}>Compte les paires d'une marque dans ta boutique : un total par article. Laisse vide les articles que tu n'as pas comptés. Ton comptage ne change pas le stock : les écarts sont signalés dans « Écarts signalés ».</p>
+      <div className="flex flex-wrap gap-2 mb-4">
+        <select value={boutique} onChange={(e) => setBoutique(e.target.value)} style={selectStyle} disabled={!estAdminUser && BOUTIQUES.includes(user?.boutique)}>{BOUTIQUES.map((b) => <option key={b}>{b}</option>)}</select>
+        <select value={marqueId} onChange={(e) => setMarqueId(e.target.value)} style={selectStyle}><option value="">Choisis une marque</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.nom}</option>)}</select>
+        {collections.length > 0 && <select value={collection} onChange={(e) => setCollection(e.target.value)} style={selectStyle}><option value="">Toutes les collections</option>{collections.map((c) => <option key={c} value={c}>{c}</option>)}<option value="__aucune">Sans collection</option></select>}
+      </div>
+      {!marqueId && <p className="text-sm" style={{ color: "#6B5D52" }}>Choisis une marque pour afficher ses articles.</p>}
+      {marqueId && lignes.length === 0 && <p className="text-sm" style={{ color: "#6B5D52" }}>Aucun article actif pour cette sélection.</p>}
+      {lignes.length > 0 && (
+        <div className="rounded-2xl p-4" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs" style={{ color: "#6B5D52" }}><th className="py-1">Article</th><th className="py-1 text-right">Logiciel</th><th className="py-1 text-right" style={{ width: "100px" }}>Compté</th><th className="py-1 text-right" style={{ width: "60px" }}>Écart</th></tr></thead>
+            <tbody>
+              {lignes.map((a) => {
+                const sys = totalStockBoutique(a, boutique), v = saisie[a.id];
+                const ecart = v === "" || v === undefined ? null : Number(v) - sys;
+                return (
+                  <tr key={a.id} style={{ borderTop: "1px solid #F4EEE3" }}>
+                    <td className="py-1.5">{a.designation}<span className="block text-xs" style={{ color: "#6B5D52" }}>{a.reference}{a.collection ? ` · ${a.collection}` : ""}</span></td>
+                    <td className="py-1.5 text-right">{sys}</td>
+                    <td className="py-1.5 text-right"><input type="number" min="0" inputMode="numeric" value={v ?? ""} onChange={(e) => { setSaisie({ ...saisie, [a.id]: e.target.value }); setResultat(null); }} className="w-20 px-2 py-1 rounded text-center" style={{ border: "1px solid #DDD3C4" }} /></td>
+                    <td className="py-1.5 text-right font-medium" style={{ color: ecart === null ? "#6B5D52" : ecart === 0 ? "#3F6B4A" : "#B04A3B" }}>{ecart === null ? "" : ecart > 0 ? `+${ecart}` : ecart}</td>
+                  </tr>
+                );
+              })}
+              <tr style={{ borderTop: "1px solid #DDD3C4" }}><td className="py-1.5 font-medium">Total</td><td className="py-1.5 text-right font-medium">{totalLogiciel}</td><td className="py-1.5 text-right font-medium">{totalCompte}</td><td /></tr>
+            </tbody>
+          </table>
+          <div className="mt-3 flex items-center gap-3">
+            <button onClick={envoyer} disabled={envoi || nbSaisis === 0} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC", opacity: envoi || nbSaisis === 0 ? 0.6 : 1 }}>{envoi ? "Enregistrement…" : `Enregistrer mon comptage (${nbSaisis} article${nbSaisis > 1 ? "s" : ""})`}</button>
+            {erreur && <span className="text-xs" style={{ color: "#B04A3B" }}>{erreur}</span>}
+          </div>
+          {resultat && <p className="text-sm mt-3" style={{ color: resultat.nbEcarts ? "#B04A3B" : "#3F6B4A" }}>{resultat.nbEcarts ? `${resultat.nbEcarts} écart(s) signalé(s) sur ${resultat.nbArticles} article(s) comptés. Le stock n'a pas été modifié.` : `${resultat.nbArticles} article(s) comptés : aucun écart.`}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Écarts constatés par les comptages. L'administratrice les corrige (le stock est mis à jour) ou les rejette ; les responsables les consultent.
+function EcartsSignales({ estAdmin, onChanged }) {
+  const [vue, setVue] = useState("OUVERT");
+  const [donnees, setDonnees] = useState(null);
+  const [choisis, setChoisis] = useState([]);
+  const [erreur, setErreur] = useState("");
+  const [message, setMessage] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const charger = () => api.articles.ecarts(vue).then((d) => { setDonnees(d); setChoisis([]); }).catch((e) => setErreur(e.message));
+  useEffect(() => { setDonnees(null); setErreur(""); charger(); }, [vue]);
+  const jourFr = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
+  const traiter = async (ids, action) => {
+    if (!ids.length) return;
+    if (action === "corriger" && !window.confirm(`Corriger le stock pour ${ids.length} écart(s) ? Le stock du logiciel sera mis à jour (la différence constatée est appliquée).`)) return;
+    setEnvoi(true); setErreur(""); setMessage("");
+    try {
+      const r = await api.articles.traiterEcarts({ ids, action });
+      setMessage(`${r.traites} écart(s) ${action === "corriger" ? "corrigé(s)" : "rejeté(s)"}.${r.ignores.length ? ` ${r.ignores.length} non corrigé(s) : écart sur le total, fais compter par pointure.` : ""}`);
+      await charger(); onChanged && onChanged();
+    } catch (e) { setErreur(e.message); } finally { setEnvoi(false); }
+  };
+  const lib = (p) => (p === "TOTAL" ? "Total" : p ? `Pointure ${p}` : "Stock");
+  const etiquette = { OUVERT: ["À traiter", "#B04A3B", "#FBEAE7"], CORRIGE: ["Corrigé", "#3F6B4A", "#E6F0E8"], REJETE: ["Rejeté", "#6B5D52", "#EFE8DB"], RESOLU: ["Résolu", "#6B5D52", "#EFE8DB"] };
+  const liste = donnees?.ecarts || [];
+  const ouverts = liste.filter((e) => e.statut === "OUVERT");
+  const toutCocher = choisis.length === ouverts.length && ouverts.length > 0;
+  return (
+    <div>
+      <div className="flex gap-2 mb-4">
+        {[["OUVERT", `À traiter${donnees ? ` (${donnees.nbOuverts})` : ""}`], ["TRAITES", "Déjà traités"]].map(([id, label]) => (
+          <button key={id} onClick={() => setVue(id)} className="px-3 py-1.5 rounded-lg text-sm" style={{ background: vue === id ? "#2B211B" : "#FFFFFF", color: vue === id ? "#FBF3EC" : "#2B211B", border: "1px solid #DDD3C4" }}>{label}</button>
+        ))}
+      </div>
+      <p className="text-sm mb-3" style={{ color: "#6B5D52" }}>Un écart apparaît quand le stock compté en boutique n'est pas celui du logiciel. {estAdmin ? "« Corriger » met le stock du logiciel d'accord avec le comptage ; « Rejeter » garde le stock tel quel." : "Seule l'administratrice peut corriger ou rejeter."}</p>
+      {erreur && <p className="text-sm mb-2" style={{ color: "#B04A3B" }}>{erreur}</p>}
+      {message && <p className="text-sm mb-2" style={{ color: "#3F6B4A" }}>{message}</p>}
+      {donnees === null && !erreur && <p className="text-sm" style={{ color: "#6B5D52" }}>Chargement…</p>}
+      {donnees && liste.length === 0 && <p className="text-sm" style={{ color: "#6B5D52" }}>{vue === "OUVERT" ? "Aucun écart à traiter." : "Aucun écart traité."}</p>}
+      {liste.length > 0 && (
+        <div className="rounded-2xl p-4" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
+          {estAdmin && vue === "OUVERT" && (
+            <div className="flex flex-wrap items-center gap-2 mb-3">
+              <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={toutCocher} onChange={() => setChoisis(toutCocher ? [] : ouverts.map((e) => e.id))} />Tout sélectionner</label>
+              <button disabled={envoi || !choisis.length} onClick={() => traiter(choisis, "corriger")} className="px-3 py-1.5 rounded-lg text-sm font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC", opacity: envoi || !choisis.length ? 0.5 : 1 }}>Corriger la sélection ({choisis.length})</button>
+              <button disabled={envoi || !choisis.length} onClick={() => traiter(choisis, "rejeter")} className="px-3 py-1.5 rounded-lg text-sm" style={{ border: "1px solid #DDD3C4", opacity: envoi || !choisis.length ? 0.5 : 1 }}>Rejeter la sélection</button>
+            </div>
+          )}
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs" style={{ color: "#6B5D52" }}>{estAdmin && vue === "OUVERT" && <th className="py-1" style={{ width: "28px" }} />}<th className="py-1">Article</th><th className="py-1">Boutique</th><th className="py-1 text-right">Logiciel</th><th className="py-1 text-right">Compté</th><th className="py-1 text-right">Écart</th><th className="py-1">Par</th>{vue === "OUVERT" && estAdmin ? <th className="py-1" /> : <th className="py-1">Statut</th>}</tr></thead>
+            <tbody>
+              {liste.map((e) => {
+                const ecart = e.stockCompte - e.stockSysteme;
+                const change = e.statut === "OUVERT" && e.stockActuel !== e.stockSysteme;
+                const [txt, fg, bg] = etiquette[e.statut] || etiquette.RESOLU;
+                return (
+                  <tr key={e.id} style={{ borderTop: "1px solid #F4EEE3", verticalAlign: "top" }}>
+                    {estAdmin && vue === "OUVERT" && <td className="py-1.5"><input type="checkbox" checked={choisis.includes(e.id)} onChange={() => setChoisis(choisis.includes(e.id) ? choisis.filter((x) => x !== e.id) : [...choisis, e.id])} /></td>}
+                    <td className="py-1.5">{e.designation}<span className="block text-xs" style={{ color: "#6B5D52" }}>{e.marque} · {e.reference} · {lib(e.pointure)}</span>{change && <span className="block text-xs" style={{ color: "#B07A1F" }}>Le stock a bougé depuis le comptage (maintenant {e.stockActuel}).</span>}</td>
+                    <td className="py-1.5">{e.boutique}</td>
+                    <td className="py-1.5 text-right">{e.stockSysteme}</td>
+                    <td className="py-1.5 text-right">{e.stockCompte}</td>
+                    <td className="py-1.5 text-right font-medium" style={{ color: "#B04A3B" }}>{ecart > 0 ? `+${ecart}` : ecart}</td>
+                    <td className="py-1.5 text-xs">{e.compteParNom}<span className="block" style={{ color: "#6B5D52" }}>{jourFr(e.date)}</span></td>
+                    {vue === "OUVERT" && estAdmin ? (
+                      <td className="py-1.5 text-right whitespace-nowrap">
+                        <button disabled={envoi || e.pointure === "TOTAL"} title={e.pointure === "TOTAL" ? "Écart sur le total : fais compter par pointure" : ""} onClick={() => traiter([e.id], "corriger")} className="px-2 py-1 rounded text-xs font-medium mr-1" style={{ background: "#8C3B2E", color: "#FBF3EC", opacity: envoi || e.pointure === "TOTAL" ? 0.4 : 1 }}>Corriger</button>
+                        <button disabled={envoi} onClick={() => traiter([e.id], "rejeter")} className="px-2 py-1 rounded text-xs" style={{ border: "1px solid #DDD3C4" }}>Rejeter</button>
+                      </td>
+                    ) : (
+                      <td className="py-1.5"><span className="text-xs px-2 py-0.5 rounded-full" style={{ background: bg, color: fg }}>{txt}</span>{e.traiteParNom && <span className="block text-xs mt-0.5" style={{ color: "#6B5D52" }}>{e.traiteParNom}</span>}</td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {vue === "OUVERT" && estAdmin && liste.some((e) => e.pointure === "TOTAL") && <p className="text-xs mt-3" style={{ color: "#6B5D52" }}>Les écarts « Total » ne se corrigent pas d'un clic : la responsable doit recompter l'article pointure par pointure (Rechercher un article), ou tu les rejettes.</p>}
         </div>
       )}
     </div>
