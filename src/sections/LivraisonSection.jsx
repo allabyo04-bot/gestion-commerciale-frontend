@@ -345,7 +345,7 @@ function NouveauBonForm({ articles, boutiqueDefaut, clients, onCree, onError, on
       const bon = await api.bonsLivraison.creer({
         boutique, clientNom: clientNom.trim() || "Cliente", clientTelephone: clientTelephone.trim(), clientId: clientId || undefined,
         consentementWhatsapp: fonctions.recuWhatsapp && consentementWa ? true : undefined,
-        clientPointure: clientPointure || undefined, commune, quartier: quartier.trim() || undefined, livreurId, notes: notes || undefined,
+        clientPointure: (clientId || rechercheTel?.trouve) ? undefined : (clientPointure || undefined), commune, quartier: quartier.trim() || undefined, livreurId, notes: notes || undefined,
         avance: avanceNum, avanceModePaiement: avanceNum > 0 ? avanceModePaiement : undefined,
         lignes: lignes.map(({ articleId, pointure, quantite }) => ({ articleId, pointure, quantite })),
         cartesCadeaux: cartesCadeaux.map(({ numero }) => ({ numero })),
@@ -391,7 +391,7 @@ function NouveauBonForm({ articles, boutiqueDefaut, clients, onCree, onError, on
             <ClienteParTelephone
               telephone={clientTelephone} onTelephone={(v) => { setClientTelephone(v); if (clientId) setClientId(""); }}
               nom={clientNom} onNom={setClientNom} pointure={clientPointure} onPointure={setClientPointure}
-              pointureObligatoire masquerPointureSiConnue={lot1} autoFocus onResolution={setRechercheTel} />
+              pointureObligatoire masquerPointureSiConnue autoFocus onResolution={setRechercheTel} />
 
             {fonctions.recuWhatsapp && (
               <label className="flex items-start gap-2 text-xs mt-3 p-2 rounded-lg" style={{ background: "#F3F7F3", border: "1px solid #D6E4D6", color: "#2F5A3A" }}>
