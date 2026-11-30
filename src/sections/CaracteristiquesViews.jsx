@@ -103,7 +103,7 @@ function ChampValeur({ def, valeurId, onChoisir, onCreer }) {
 // `seulement` : n'affiche que la caractéristique de ce nom ; `sauf` : liste de noms à ne pas afficher (ex. « Genre » quand le Public fait le travail).
 export function ChampsCaracteristiques({ carac, famille, valeurs, onChange, onError, seulement, sauf = [], titre = "Caractéristiques", aide }) {
   if (!carac.actif) return null;
-  const defs = carac.defs.filter((d) => concerne(d, famille) && (!seulement || d.nom === seulement) && !sauf.includes(d.nom) && (seulement || true));
+  const defs = carac.defs.filter((d) => concerne(d, famille) && (!seulement || d.nom.trim().toLowerCase() === seulement.toLowerCase()) && !sauf.some((n) => n.toLowerCase() === d.nom.trim().toLowerCase()));
   if (!defs.length) return null;
   const creer = async (def, texte) => {
     try {

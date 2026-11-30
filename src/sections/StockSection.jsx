@@ -429,7 +429,7 @@ function ArticleModal({ article, brands, carac, onError, onCancel, onSubmit }) {
       prixAchatDollar: article.prixAchatDollar != null ? String(article.prixAchatDollar).replace(".", ",") : "", prixAchatTauxDollar: article.prixAchatTauxDollar != null ? String(article.prixAchatTauxDollar).replace(".", ",") : (article.isNew ? lire("tauxDollar") : "") };
     // Nouvel article : la collection choisie pour le précédent est reprise d'office (elle vaut pour toute la série).
     if (article.isNew && lot5Actif) {
-      const def = carac.defs.find((d) => d.nom === "Collection");
+      const def = carac.defs.find((d) => d.nom.trim().toLowerCase() === "collection");
       const retenue = lire("derniereCollection").toLowerCase();
       const v = def && retenue ? def.valeurs.find((x) => x.actif && x.valeur.toLowerCase() === retenue) : null;
       if (v) f.caracValeurs = { ...(f.caracValeurs || {}), [def.id]: v.id };
@@ -449,7 +449,7 @@ function ArticleModal({ article, brands, carac, onError, onCancel, onSubmit }) {
   const valider = () => {
     if (form.prixAchatTauxDollar) ecrire("tauxDollar", String(form.prixAchatTauxDollar));
     if (form.isNew) {
-      const def = carac.defs.find((d) => d.nom === "Collection");
+      const def = carac.defs.find((d) => d.nom.trim().toLowerCase() === "collection");
       const v = def && form.caracValeurs?.[def.id] ? def.valeurs.find((x) => x.id === form.caracValeurs[def.id]) : null;
       if (v) ecrire("derniereCollection", v.valeur);
     }
