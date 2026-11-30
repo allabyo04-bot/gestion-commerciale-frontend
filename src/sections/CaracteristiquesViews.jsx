@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { api } from "../api.js";
 import { Field, inputStyle, selectStyle } from "../components/Shared.jsx";
 
@@ -76,6 +76,20 @@ function ChampValeur({ def, valeurId, onChoisir, onCreer, enAttente }) {
   const choisie = valeurs.find((v) => v.id === valeurId);
   const [texte, setTexte] = useState(choisie?.valeur || "");
   const [ouvert, setOuvert] = useState(false);
+  // La liste s'ouvre vers le haut quand il n'y a pas assez de place en dessous (champs du bas du formulaire, coupés par la fenêtre).
+  const racine = useRef(null);
+  const [versLeHaut, setVersLeHaut] = useState(false);
+  const placer = () => {
+    const el = racine.current; if (!el) return;
+    let zone = el.parentElement;
+    while (zone && !/(auto|scroll)/.test(getComputedStyle(zone).overflowY)) zone = zone.parentElement;
+    const bas = zone ? zone.getBoundingClientRect().bottom : window.innerHeight;
+    const haut = zone ? zone.getBoundingClientRect().top : 0;
+    const r = el.getBoundingClientRect();
+    const dessous = Math.min(bas, window.innerHeight) - r.bottom;
+    const dessus = r.top - Math.max(haut, 0);
+    setVersLeHaut(dessous < 200 && dessus > dessous);
+  };
   useEffect(() => { setTexte(choisie?.valeur || ""); }, [valeurId]); // eslint-disable-line react-hooks/exhaustive-deps
   const norm = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   const q = norm(texte);
@@ -87,14 +101,14 @@ function ChampValeur({ def, valeurId, onChoisir, onCreer, enAttente }) {
   const taper = (t) => { setTexte(t); setOuvert(true); if (!t.trim() && valeurId) onChoisir(""); };
   const prendre = (v) => { setTexte(v.valeur); setOuvert(false); onChoisir(v.id); };
   return (
-    <div className="relative">
-      <input value={texte} onChange={(e) => taper(e.target.value)} onFocus={() => setOuvert(true)} onBlur={() => setTimeout(() => setOuvert(false), 150)}
+    <div className="relative" ref={racine}>
+      <input value={texte} onChange={(e) => taper(e.target.value)} onFocus={() => { placer(); setOuvert(true); }} onBlur={() => setTimeout(() => setOuvert(false), 150)}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (exacte) prendre(exacte); else if (propositions.length === 1) prendre(propositions[0]); else if (peutCreer) { setOuvert(false); onCreer(texte.trim()); } } }}
         placeholder="Taper pour chercher…" autoComplete="off" style={inputStyle} />
       {texte && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setTexte(""); onChoisir(""); }} className="absolute right-2 top-1/2 -translate-y-1/2 text-xs" style={{ color: "#6B5D52" }} aria-label="Effacer">✕</button>}
       {!ouvert && peutCreer && <p className="text-xs mt-1" style={{ color: "#B3261E" }}>⚠ « {texte.trim()} » n'existe pas encore : appuie sur Entrée ou clique dans le champ puis sur « ➕ Créer ».</p>}
       {ouvert && (propositions.length > 0 || peutCreer) && (
-        <div className="absolute z-20 w-full mt-1 rounded-lg overflow-hidden" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2", maxHeight: "220px", overflowY: "auto" }}>
+        <div className={`absolute z-20 w-full rounded-lg overflow-hidden ${versLeHaut ? "bottom-full mb-1" : "mt-1"}`} style={{ background: "#FFFFFF", border: "1px solid #EAE1D2", maxHeight: "220px", overflowY: "auto", boxShadow: "0 4px 14px rgba(43,35,32,0.15)" }}>
           {propositions.map((v) => <button key={v.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => prendre(v)} className="w-full text-left px-3 py-2 text-sm" style={{ borderTop: "1px solid #EFE7D9" }}>{v.valeur}</button>)}
           {peutCreer && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={async () => { setOuvert(false); await onCreer(texte.trim()); }} className="w-full text-left px-3 py-2 text-sm font-medium" style={{ borderTop: "1px solid #EFE7D9", color: "#3F6B4A" }}>➕ Créer « {texte.trim()} »</button>}
         </div>
