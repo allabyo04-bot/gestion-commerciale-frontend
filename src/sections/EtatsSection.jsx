@@ -8,6 +8,7 @@ import { PairesParMarque, ClientesARemercier, ClientesARelancer } from "./SuiviC
 import { Statistiques, FraisExpedition } from "./LieuxLivreursView.jsx";
 import { ValeurStock } from "./ValeurStockView.jsx";
 import { PaiementsLivreurs } from "./PaiementsLivreursView.jsx";
+import { SuiviRecusWhatsapp } from "./SuiviRecusWhatsappView.jsx";
 import { FichesIncompletes, EtatBonus, NouvellesClientes } from "./EtatsClientesViews.jsx";
 import { PointuresParMarque, MeilleursMois, HabitudesClientes } from "./AnalysesViews.jsx";
 
@@ -27,7 +28,7 @@ const GROUPES_ETATS = [
   ["Livraisons et expéditions", ["livraisons", "stats-lieux", "exp-ci", "exp-hci", "frais-exp", "paiements-livreurs"]],
   ["Clientes et fidélité", ["clients", "nouvelles-cl", "fiches-inc", "bonus-etat", "remercier", "relancer", "habitudes"]],
   ["Stock et analyses", ["paires", "pointures-marque", "meilleurs-mois", "valeur-stock"]],
-  ["Contrôle", ["audit"]],
+  ["Contrôle", ["audit", "suivi-recus-wa"]],
 ];
 function regrouper(sousOnglets) {
   const vus = new Set();
@@ -239,6 +240,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
     // Lot 1 (B5) : états des livraisons et des expéditions, déplacés depuis Administration
     ...(estAdmin && lot1 ? [{ id: "stats-lieux", label: "Livraisons et expéditions", icon: Truck }, { id: "exp-ci", label: "Expéditions Côte d'Ivoire", icon: Truck }, { id: "exp-hci", label: "Expéditions hors Côte d'Ivoire", icon: Truck }, { id: "frais-exp", label: "Frais d'expédition", icon: Truck }] : []),
     ...(estAdmin && lot10 ? [{ id: "paiements-livreurs", label: "Paiements aux livreurs", icon: Truck }] : []),
+    ...(estAdmin && fonctions.recuWhatsapp ? [{ id: "suivi-recus-wa", label: "Suivi des reçus WhatsApp", icon: BellRing }] : []),
     // Lot 7 (I1) : valeur du stock au prix d'achat et de vente, marge
     ...(estAdmin && lot7 ? [{ id: "valeur-stock", label: "Valeur du stock et marge", icon: Store }] : []),
     // Lot 2 (C1, D2, D3) : états sur les clientes et la fidélité
@@ -273,7 +275,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
         </div>
 
         <div className="flex-1 min-w-0">
-      {ongletSuivi || (lot1 && ["stats-lieux", "exp-ci", "exp-hci", "frais-exp"].includes(sousOnglet)) || (lot7 && sousOnglet === "valeur-stock") || (lot10 && sousOnglet === "paiements-livreurs") || (lot2 && ["fiches-inc", "bonus-etat", "nouvelles-cl"].includes(sousOnglet)) || (lot3 && ONGLETS_LOT3.includes(sousOnglet)) ? (
+      {ongletSuivi || (lot1 && ["stats-lieux", "exp-ci", "exp-hci", "frais-exp"].includes(sousOnglet)) || (lot7 && sousOnglet === "valeur-stock") || (fonctions.recuWhatsapp && sousOnglet === "suivi-recus-wa") || (lot10 && sousOnglet === "paiements-livreurs") || (lot2 && ["fiches-inc", "bonus-etat", "nouvelles-cl"].includes(sousOnglet)) || (lot3 && ONGLETS_LOT3.includes(sousOnglet)) ? (
         <>
           {lot3 && sousOnglet === "pointures-marque" && <PointuresParMarque />}
           {lot3 && sousOnglet === "meilleurs-mois" && <MeilleursMois />}
@@ -287,6 +289,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
           {sousOnglet === "frais-exp" && <FraisExpedition />}
           {lot7 && sousOnglet === "valeur-stock" && <ValeurStock />}
           {lot10 && sousOnglet === "paiements-livreurs" && <PaiementsLivreurs />}
+          {fonctions.recuWhatsapp && sousOnglet === "suivi-recus-wa" && <SuiviRecusWhatsapp />}
           {sousOnglet === "paires" && <PairesParMarque />}
           {sousOnglet === "remercier" && <ClientesARemercier />}
           {sousOnglet === "relancer" && <ClientesARelancer />}

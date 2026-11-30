@@ -179,6 +179,7 @@ export const api = {
   // Reçu de vente en PDF envoyé par WhatsApp (interrupteur « recuWhatsapp »).
   recuWhatsapp: {
     etat: (venteId) => request(`/api/recu-whatsapp/${venteId}/etat`),
+    suivi: (params = {}) => request(`/api/recu-whatsapp/suivi/stats?${new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString()}`),
     envoyer: (venteId, corps) => request(`/api/recu-whatsapp/${venteId}/envoyer`, { method: "POST", body: corps }),
     apercu: async (venteId) => {
       const res = await fetch(`${API_URL}/api/recu-whatsapp/${venteId}/pdf`, { headers: { Authorization: `Bearer ${getToken()}` } });
