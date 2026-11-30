@@ -106,7 +106,7 @@ useEffect(() => { if (tab === "historique") loadMouvements(articleFiltreId); }, 
     try { await api.brands.remove(id); load(); } catch (e) { setError(e.message); }
   };
 
-  const openNewArticle = () => setModalArticle({ isNew: true, designation: "", famille: "Chaussure", marqueId: brands?.[0]?.id || "", prixVente: "" });
+  const openNewArticle = () => setModalArticle({ isNew: true, designation: "", famille: "Chaussure", marqueId: "", prixVente: "" });
   const openEditArticle = (a) => setModalArticle({ ...a, isNew: false, caracValeurs: { ...(carac.liens.get(a.id) || {}) } });
 
   const submitArticle = async (form, continuer = false) => {
