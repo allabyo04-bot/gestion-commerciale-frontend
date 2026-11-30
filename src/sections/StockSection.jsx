@@ -399,7 +399,7 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
       {tab === "reception" && <ReceptionSection articles={articles} onApplique={load} />}
         </div>
       </div>
-      {modalArticle && <ArticleModal key={modalArticle._cle || "m"} article={modalArticle} brands={brands} carac={carac} erreur={error} onError={setError} onCancel={() => { setModalArticle(null); setError(""); }} onSubmit={submitArticle} />}
+      {modalArticle && <ArticleModal key={modalArticle._cle || "m"} article={modalArticle} brands={brands} carac={carac} erreur={error} onError={setError} onCancel={() => { setModalArticle(null); setError(""); }} onSubmit={submitArticle} onMarqueCreee={(b) => setBrands((l) => (l.some((x) => x.id === b.id) ? l : [...l, b].sort((x, y) => x.nom.localeCompare(y.nom, "fr"))))} />}
       {editingArticle && (
         <StockEditorModal
           article={editingArticle}
@@ -424,7 +424,45 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
   );
 }
 
-function ArticleModal({ article, brands, carac, erreur, onError, onCancel, onSubmit }) {
+// Marque à saisie assistée : on tape les premières lettres ; une marque absente se crée après confirmation (jamais de doublon).
+export function ChampMarque({ brands, valeur, onChoisir, onCreee, onError, enAttente }) {
+  const choisie = brands.find((b) => b.id === valeur);
+  const [texte, setTexte] = useState(choisie?.nom || "");
+  const [ouvert, setOuvert] = useState(false);
+  const [enCours, setEnCours] = useState(false);
+  useEffect(() => { setTexte(brands.find((b) => b.id === valeur)?.nom || ""); }, [valeur]); // eslint-disable-line react-hooks/exhaustive-deps
+  const norm = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").toLowerCase().trim();
+  const q = norm(texte);
+  const propositions = brands.filter((b) => !q || norm(b.nom).includes(q)).slice(0, 8);
+  const exacte = brands.find((b) => norm(b.nom) === q);
+  const peutCreer = !!q && !exacte;
+  useEffect(() => { if (enAttente) enAttente.current.marque = peutCreer ? texte.trim() : ""; return () => { if (enAttente) delete enAttente.current.marque; }; }, [peutCreer, texte]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prendre = (b) => { setTexte(b.nom); setOuvert(false); onChoisir(b.id); };
+  const creer = async () => {
+    const nom = texte.trim().replace(/\s+/g, " ").toUpperCase();
+    if (!window.confirm(`Créer la marque « ${nom} » ?\n\nVérifie l'orthographe : la marque ne pourra plus être modifiée sur les articles créés avec elle.`)) return;
+    setOuvert(false); setEnCours(true);
+    try { const b = await api.brands.create(nom); onCreee(b); onChoisir(b.id); setTexte(b.nom); }
+    catch (e) { if (e.status === 409 && e.data?.existante) { onCreee(e.data.existante); prendre(e.data.existante); onError(`La marque existe déjà : « ${e.data.existante.nom} » a été sélectionnée.`); } else onError(e.message); }
+    finally { setEnCours(false); }
+  };
+  return (
+    <div className="relative">
+      <input value={texte} disabled={enCours} onChange={(e) => { setTexte(e.target.value); setOuvert(true); if (!e.target.value.trim() && valeur) onChoisir(""); }} onFocus={() => setOuvert(true)} onBlur={() => setTimeout(() => setOuvert(false), 150)}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (exacte) prendre(exacte); else if (propositions.length === 1) prendre(propositions[0]); else if (peutCreer) creer(); } }}
+        placeholder="Taper pour chercher…" autoComplete="off" style={inputStyle} />
+      {!ouvert && peutCreer && <p className="text-xs mt-1" style={{ color: "#B3261E" }}>⚠ Marque « {texte.trim()} » inconnue : appuie sur Entrée pour la créer.</p>}
+      {ouvert && (propositions.length > 0 || peutCreer) && (
+        <div className="absolute z-20 w-full mt-1 rounded-lg overflow-hidden" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2", maxHeight: "220px", overflowY: "auto" }}>
+          {propositions.map((b) => <button key={b.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => prendre(b)} className="w-full text-left px-3 py-2 text-sm" style={{ borderTop: "1px solid #EFE7D9" }}>{b.nom}</button>)}
+          {peutCreer && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={creer} className="w-full text-left px-3 py-2 text-sm font-medium" style={{ borderTop: "1px solid #EFE7D9", color: "#3F6B4A" }}>➕ Créer la marque « {texte.trim().toUpperCase()} »</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ArticleModal({ article, brands, carac, erreur, onError, onCancel, onSubmit, onMarqueCreee }) {
   const { actif: publicsActifs, publics } = usePointures();
   const { user: utilisateur, fonctions: fonctionsFiche } = useAuth();
   const voitAchat = !!fonctionsFiche?.lot5 && !!utilisateur?.role?.systeme; // prix d'achat : réservé à l'administratrice
@@ -512,9 +550,11 @@ function ArticleModal({ article, brands, carac, erreur, onError, onCancel, onSub
             <Field label="Désignation"><input value={form.designation} onChange={(e) => set("designation", e.target.value)} style={inputStyle} autoFocus={serie} /></Field>
             <div className={flash}>
               <Field label="Marque">
-                <select value={form.marqueId} onChange={(e) => set("marqueId", e.target.value)} style={inputStyle} disabled={!form.isNew}>
-                  <option value="">— Choisir —</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.nom}</option>)}
-                </select>
+                {form.isNew
+                  ? <ChampMarque brands={brands} valeur={form.marqueId} onChoisir={(id) => set("marqueId", id)} onCreee={onMarqueCreee} onError={onError} enAttente={enAttente} />
+                  : <select value={form.marqueId} style={inputStyle} disabled>
+                    <option value="">— Choisir —</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.nom}</option>)}
+                  </select>}
               </Field>
             </div>
             <Field label="Prix de vente (F CFA)"><input value={form.prixVente} onChange={(e) => set("prixVente", e.target.value.replace(/\D/g, ""))} style={inputStyle} inputMode="numeric" /></Field>
