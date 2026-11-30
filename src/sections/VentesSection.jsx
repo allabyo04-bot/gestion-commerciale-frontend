@@ -883,6 +883,13 @@ const totalPayeRecu = vente.paiements.reduce((s, p) => s + p.montant, 0);
     if (!recuWaActif) return;
     api.recuWhatsapp.etat(vente.id).then(setWaEtat).catch(() => setWaEtat(null));
   }, [recuWaActif, vente.id]);
+  // Envoi automatique en cours (cliente consentante) : on attend le résultat au lieu de laisser cliquer sur « Envoyer ».
+  useEffect(() => {
+    if (!recuWaActif || !waEtat?.autoEnCours) return undefined;
+    const t = setInterval(() => { api.recuWhatsapp.etat(vente.id).then(setWaEtat).catch(() => {}); }, 2000);
+    const stop = setTimeout(() => clearInterval(t), 60000);
+    return () => { clearInterval(t); clearTimeout(stop); };
+  }, [recuWaActif, waEtat?.autoEnCours, vente.id]);
   const envoyerRecuPdf = async (renvoyer = false) => {
     setWaEnCours(true); setWaMessage(null);
     try {
@@ -985,12 +992,13 @@ const totalPayeRecu = vente.paiements.reduce((s, p) => s + p.montant, 0);
                     <span>La cliente accepte de recevoir son reçu sur WhatsApp (et, plus tard, les nouveautés de la boutique).</span>
                   </label>
                 )}
+                {waEtat.autoEnCours && !waEtat.dejaEnvoyeLe && <p className="text-xs mb-2 font-medium" style={{ color: "#A8823D" }}>⏳ Envoi automatique en cours… Pas besoin de cliquer : le reçu part tout seul.</p>}
                 {waEtat.dejaEnvoyeLe && <p className="text-xs mb-2" style={{ color: "#2F5A3A" }}>Reçu envoyé sur WhatsApp le {new Date(waEtat.dejaEnvoyeLe).toLocaleString("fr-FR")} ✓</p>}
                 {!waEtat.dejaEnvoyeLe && waEtat.dernierEchec && <p className="text-xs mb-2" style={{ color: "#B04A3B" }}>Dernier envoi échoué : {waEtat.dernierEchec}</p>}
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => envoyerRecuPdf(!!waEtat.dejaEnvoyeLe)} disabled={waEnCours || (!waEtat.consentement && !waAccord)}
-                    className="flex-1 px-3 py-2 rounded-lg text-sm font-medium" style={{ background: waEnCours || (!waEtat.consentement && !waAccord) ? "#9DBFA4" : "#25D366", color: "#fff" }}>
-                    {waEnCours ? "Envoi…" : waEtat.dejaEnvoyeLe ? "Renvoyer" : "Envoyer"}
+                  <button type="button" onClick={() => envoyerRecuPdf(!!waEtat.dejaEnvoyeLe)} disabled={waEnCours || (waEtat.autoEnCours && !waEtat.dejaEnvoyeLe) || (!waEtat.consentement && !waAccord)}
+                    className="flex-1 px-3 py-2 rounded-lg text-sm font-medium" style={{ background: waEnCours || (waEtat.autoEnCours && !waEtat.dejaEnvoyeLe) || (!waEtat.consentement && !waAccord) ? "#9DBFA4" : "#25D366", color: "#fff" }}>
+                    {waEnCours ? "Envoi…" : waEtat.autoEnCours && !waEtat.dejaEnvoyeLe ? "Envoi automatique…" : waEtat.dejaEnvoyeLe ? "Renvoyer" : "Envoyer"}
                   </button>
                   <button type="button" onClick={voirApercu} className="px-3 py-2 rounded-lg text-sm" style={{ border: "1px solid #D6E4D6", color: "#2F5A3A" }}>Voir le PDF</button>
                 </div>
