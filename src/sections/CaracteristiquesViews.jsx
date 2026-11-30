@@ -70,42 +70,59 @@ export function BadgesCaracteristiques({ carac, article }) {
 }
 
 // Champs de la fiche article (fenêtre « Nouvel article » / « Modifier »).
-export function ChampsCaracteristiques({ carac, famille, valeurs, onChange, onError }) {
-  const [ajout, setAjout] = useState(null); // { defId, texte }
+// Saisie assistée : on tape les premières lettres, la liste se réduit ; une valeur absente peut être créée d'un clic.
+function ChampValeur({ def, valeurId, onChoisir, onCreer }) {
+  const valeurs = def.valeurs.filter((v) => v.actif || v.id === valeurId);
+  const choisie = valeurs.find((v) => v.id === valeurId);
+  const [texte, setTexte] = useState(choisie?.valeur || "");
+  const [ouvert, setOuvert] = useState(false);
+  useEffect(() => { setTexte(choisie?.valeur || ""); }, [valeurId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const norm = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const q = norm(texte);
+  const propositions = valeurs.filter((v) => !q || norm(v.valeur).includes(q)).slice(0, 8);
+  const exacte = valeurs.find((v) => norm(v.valeur) === q);
+  const peutCreer = q && !exacte;
+  const taper = (t) => { setTexte(t); setOuvert(true); if (!t.trim() && valeurId) onChoisir(""); };
+  const prendre = (v) => { setTexte(v.valeur); setOuvert(false); onChoisir(v.id); };
+  return (
+    <div className="relative">
+      <input value={texte} onChange={(e) => taper(e.target.value)} onFocus={() => setOuvert(true)} onBlur={() => setTimeout(() => setOuvert(false), 150)}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (exacte) prendre(exacte); else if (propositions.length === 1) prendre(propositions[0]); } }}
+        placeholder="Taper pour chercher…" autoComplete="off" style={inputStyle} />
+      {texte && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setTexte(""); onChoisir(""); }} className="absolute right-2 top-1/2 -translate-y-1/2 text-xs" style={{ color: "#6B5D52" }} aria-label="Effacer">✕</button>}
+      {ouvert && (propositions.length > 0 || peutCreer) && (
+        <div className="absolute z-20 w-full mt-1 rounded-lg overflow-hidden" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2", maxHeight: "220px", overflowY: "auto" }}>
+          {propositions.map((v) => <button key={v.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => prendre(v)} className="w-full text-left px-3 py-2 text-sm" style={{ borderTop: "1px solid #EFE7D9" }}>{v.valeur}</button>)}
+          {peutCreer && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={async () => { setOuvert(false); await onCreer(texte.trim()); }} className="w-full text-left px-3 py-2 text-sm font-medium" style={{ borderTop: "1px solid #EFE7D9", color: "#3F6B4A" }}>➕ Créer « {texte.trim()} »</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// `seulement` : n'affiche que la caractéristique de ce nom ; `sauf` : liste de noms à ne pas afficher (ex. « Genre » quand le Public fait le travail).
+export function ChampsCaracteristiques({ carac, famille, valeurs, onChange, onError, seulement, sauf = [], titre = "Caractéristiques", aide }) {
   if (!carac.actif) return null;
-  const defs = carac.defs.filter((d) => concerne(d, famille));
+  const defs = carac.defs.filter((d) => concerne(d, famille) && (!seulement || d.nom === seulement) && !sauf.includes(d.nom) && (seulement || true));
   if (!defs.length) return null;
-  const creer = async () => {
-    if (!ajout?.texte.trim()) return;
+  const creer = async (def, texte) => {
     try {
-      const v = await api.caracteristiques.ajouterValeur(ajout.defId, ajout.texte.trim());
+      const v = await api.caracteristiques.ajouterValeur(def.id, texte);
       await carac.recharger();
-      onChange({ ...valeurs, [ajout.defId]: v.id });
-      setAjout(null);
+      onChange({ ...valeurs, [def.id]: v.id });
     } catch (e) { onError(e.message); }
   };
   return (
     <div className="mt-4 pt-4" style={{ borderTop: "1px solid #EFE7D9" }}>
-      <p className="text-xs font-mono uppercase tracking-wide mb-3" style={{ color: "#8C3B2E" }}>Caractéristiques</p>
+      {titre && <p className="text-xs font-mono uppercase tracking-wide mb-3" style={{ color: "#8C3B2E" }}>{titre}</p>}
       <div className="grid grid-cols-2 gap-x-3">
         {defs.map((d) => (
           <Field key={d.id} label={d.nom}>
-            {ajout?.defId === d.id ? (
-              <div className="flex gap-1">
-                <input autoFocus value={ajout.texte} onChange={(e) => setAjout({ ...ajout, texte: e.target.value })} onKeyDown={(e) => e.key === "Enter" && creer()} placeholder="Nouvelle valeur" style={inputStyle} />
-                <button onClick={creer} className="px-2 rounded-lg text-xs" style={{ background: "#3F6B4A", color: "#F3F7F3" }}>OK</button>
-                <button onClick={() => setAjout(null)} className="px-1 text-xs" style={{ color: "#6B5D52" }}>✕</button>
-              </div>
-            ) : (
-              <select value={valeurs[d.id] || ""} onChange={(e) => e.target.value === "__nouvelle__" ? setAjout({ defId: d.id, texte: "" }) : onChange({ ...valeurs, [d.id]: e.target.value })} style={inputStyle}>
-                <option value="">—</option>
-                {d.valeurs.filter((v) => v.actif || v.id === valeurs[d.id]).map((v) => <option key={v.id} value={v.id}>{v.valeur}</option>)}
-                <option value="__nouvelle__">➕ Nouvelle valeur…</option>
-              </select>
-            )}
+            <ChampValeur def={d} valeurId={valeurs[d.id] || ""} onChoisir={(id) => onChange({ ...valeurs, [d.id]: id })} onCreer={(t) => creer(d, t)} />
           </Field>
         ))}
       </div>
+      {aide && <p className="text-xs" style={{ color: "#6B5D52" }}>{aide}</p>}
     </div>
   );
 }

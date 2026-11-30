@@ -272,8 +272,7 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
   const validerVente = async () => {
     if (lignes.length === 0 && cartesCadeauxPanier.length === 0) { setError("Ajoute au moins un article ou une carte cadeau a la vente."); return; }
     if (modeVente === "Boutique" && !vendeurId) { setError("Choisis le vendeur qui a realise cette vente."); return; }
-    if (nouvelleCliente && /^[\d\s+().-]+$/.test((nouvelleCliente.nom || "").trim()) && (nouvelleCliente.nom || "").replace(/\D/g, "").length >= 7) { setError("La case Nom contient un numéro : écris le nom de la cliente (ou laisse vide)."); return; }
-    if (!clientId && nouvelleCliente && !nouvelleCliente.nom.trim()) { setError("Le nom et prénoms de la cliente sont obligatoires pour créer sa fiche."); return; }
+    if (nouvelleCliente && /^[\d\s+().-]+$/.test((nouvelleCliente.nom || "").trim()) && (nouvelleCliente.nom || "").replace(/\D/g, "").length >= 7) { setError("La case Nom contient un numéro : écris le nom de la cliente (ou laisse vide si tu ne le connais pas)."); return; }
     if (!clientId && nouvelleCliente && ((nouvelleCliente.jourAnniv && !nouvelleCliente.moisAnniv) || (!nouvelleCliente.jourAnniv && nouvelleCliente.moisAnniv))) { setError("Anniversaire : choisis le jour ET le mois (ou laisse les deux vides)."); return; }
     if (typeVente === "Credit" && !clientId && !nouvelleCliente) { setError("Un client est obligatoire pour une vente a credit."); return; }
     if (modeVente === "Expédition" && (!expeditionZone || !expeditionLieu.trim())) { setError("Précise la destination de l'expédition (en Côte d'Ivoire : la ville ; hors Côte d'Ivoire : le pays)."); return; }
@@ -421,7 +420,7 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
                       </div>
                       {lot1 && <p className="text-xs mt-2" style={{ color: "#8A6A22" }}>Renseigne sa fiche dans le cadre ci-dessous.</p>}
                       {!lot1 && <div className="grid grid-cols-2 gap-2 mt-2">
-                        <input value={nouvelleCliente.nom} onChange={(e) => setNouvelleCliente({ ...nouvelleCliente, nom: e.target.value })} placeholder="Nom et prénoms (obligatoire)" style={{ ...inputStyle, marginTop: 0 }} />
+                        <input value={nouvelleCliente.nom} onChange={(e) => setNouvelleCliente({ ...nouvelleCliente, nom: e.target.value })} placeholder="Nom et prénoms (vide si inconnu)" style={{ ...inputStyle, marginTop: 0 }} />
                         <select value={nouvelleCliente.civilite} onChange={(e) => setNouvelleCliente({ ...nouvelleCliente, civilite: e.target.value })} style={{ ...inputStyle, marginTop: 0 }}>
                           {CIVILITES.map((c) => <option key={c}>{c}</option>)}
                         </select>
@@ -446,7 +445,7 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
                         <input value={nouvelleCliente.quartier} onChange={(e) => setNouvelleCliente({ ...nouvelleCliente, quartier: e.target.value })} placeholder="Quartier (facultatif)" style={{ ...inputStyle, marginTop: 0 }} />
                         <input value={nouvelleCliente.carteFidelite || ""} onChange={(e) => setNouvelleCliente({ ...nouvelleCliente, carteFidelite: e.target.value })} placeholder="N° carte de fidélité (facultatif)" style={{ ...inputStyle, marginTop: 0 }} className="col-span-2" />
                       </div>}
-                      <p className="text-xs mt-2" style={{ color: "#8A6A22" }}>Sa fiche sera créée à la validation de la vente. Seuls le nom et le téléphone sont obligatoires.</p>
+                      <p className="text-xs mt-2" style={{ color: "#8A6A22" }}>Sa fiche sera créée à la validation de la vente. Seul le téléphone est obligatoire : sans nom, la fiche s'appelle « CLIENTE 000N » et sera à corriger plus tard.</p>
                     </div>
                   ) : (
                     <div className="relative mt-1">
@@ -822,7 +821,7 @@ function FicheNouvelleCliente({ nc, onChange, modeVente }) {
     <div className="mt-3 rounded-lg p-4" style={{ background: "#FBF3E3", border: "1px solid #EBD9A8" }}>
       <p className="text-sm font-medium mb-3">Fiche de la nouvelle cliente · {nc.telephone}</p>
       <div className="grid sm:grid-cols-3 gap-3">
-        <div className="sm:col-span-2"><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Nom et prénoms (obligatoire)</label><input value={nc.nom} onChange={maj("nom")} style={st} /></div>
+        <div className="sm:col-span-2"><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Nom et prénoms (laisser vide si inconnu : « CLIENTE 000N »)</label><input value={nc.nom} onChange={maj("nom")} style={st} /></div>
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Civilité</label>
           <select value={nc.civilite} onChange={maj("civilite")} style={st}>{CIVILITES.map((c) => <option key={c}>{c}</option>)}</select></div>
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Pointure</label>
@@ -843,7 +842,7 @@ function FicheNouvelleCliente({ nc, onChange, modeVente }) {
           </>
         )}
       </div>
-      <p className="text-xs mt-3" style={{ color: "#8A6A22" }}>Sa fiche sera créée à la validation de la vente. Seuls le nom et le téléphone sont obligatoires : la vente peut être validée même si la fiche est incomplète.</p>
+      <p className="text-xs mt-3" style={{ color: "#8A6A22" }}>Sa fiche sera créée à la validation de la vente. Seul le téléphone est obligatoire : sans nom, la fiche s'appelle « CLIENTE 000N » et sera à corriger plus tard.</p>
     </div>
   );
 }

@@ -114,7 +114,7 @@ useEffect(() => { if (tab === "historique") loadMouvements(articleFiltreId); }, 
     try {
       let articleId = form.id;
       if (form.isNew) articleId = (await api.articles.create(form)).id;
-      else await api.articles.update(form.id, { designation: form.designation, prixVente: form.prixVente, actif: form.actif, ...(lot5 && estAdmin ? { prixAchat: form.prixAchat, prixAchatEuro: form.prixAchatEuro } : {}) });
+      else await api.articles.update(form.id, { designation: form.designation, prixVente: form.prixVente, actif: form.actif, ...(lot5 && estAdmin ? { prixAchat: form.prixAchat, prixAchatEuro: form.prixAchatEuro, prixAchatDollar: form.prixAchatDollar, prixAchatTauxDollar: form.prixAchatTauxDollar } : {}) });
       if (lot5 && form.caracValeurs && Object.keys(form.caracValeurs).length) { await api.caracteristiques.setArticle(articleId, form.caracValeurs); await carac.recharger(); }
       setModalArticle(null); setError(""); load();
     } catch (e) { setError(e.message); }
@@ -421,11 +421,39 @@ function ArticleModal({ article, brands, carac, onError, onCancel, onSubmit }) {
   const { actif: publicsActifs, publics } = usePointures();
   const { user: utilisateur, fonctions: fonctionsFiche } = useAuth();
   const voitAchat = !!fonctionsFiche?.lot5 && !!utilisateur?.role?.systeme; // prix d'achat : réservé à l'administratrice
-  const [form, setForm] = useState({ ...article, prixAchat: article.prixAchat != null ? String(article.prixAchat) : "", prixAchatEuro: article.prixAchatEuro != null ? String(article.prixAchatEuro).replace(".", ",") : "" });
+  const lot5Actif = !!fonctionsFiche?.lot5;
+  const lire = (cle) => { try { return localStorage.getItem(cle) || ""; } catch { return ""; } };
+  const ecrire = (cle, v) => { try { localStorage.setItem(cle, v); } catch { /* sans importance */ } };
+  const [form, setForm] = useState(() => {
+    const f = { ...article, prixAchat: article.prixAchat != null ? String(article.prixAchat) : "", prixAchatEuro: article.prixAchatEuro != null ? String(article.prixAchatEuro).replace(".", ",") : "",
+      prixAchatDollar: article.prixAchatDollar != null ? String(article.prixAchatDollar).replace(".", ",") : "", prixAchatTauxDollar: article.prixAchatTauxDollar != null ? String(article.prixAchatTauxDollar).replace(".", ",") : (article.isNew ? lire("tauxDollar") : "") };
+    // Nouvel article : la collection choisie pour le précédent est reprise d'office (elle vaut pour toute la série).
+    if (article.isNew && lot5Actif) {
+      const def = carac.defs.find((d) => d.nom === "Collection");
+      const retenue = lire("derniereCollection").toLowerCase();
+      const v = def && retenue ? def.valeurs.find((x) => x.actif && x.valeur.toLowerCase() === retenue) : null;
+      if (v) f.caracValeurs = { ...(f.caracValeurs || {}), [def.id]: v.id };
+    }
+    return f;
+  });
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const nombre = (v) => Number(String(v).replace(",", "."));
   const changerEuro = (v) => {
-    const e = Number(String(v).replace(",", "."));
-    setForm((f) => ({ ...f, prixAchatEuro: v, ...(v !== "" && Number.isFinite(e) ? { prixAchat: String(Math.round(e * 655.957)) } : {}) }));
+    const e = nombre(v);
+    setForm((f) => ({ ...f, prixAchatEuro: v, prixAchatDollar: "", ...(v !== "" && Number.isFinite(e) ? { prixAchat: String(Math.round(e * 655.957)) } : {}) }));
+  };
+  const changerDollar = (dollar, taux) => {
+    const d = nombre(dollar), t = nombre(taux);
+    setForm((f) => ({ ...f, prixAchatDollar: dollar, prixAchatTauxDollar: taux, prixAchatEuro: "", ...(dollar !== "" && taux !== "" && Number.isFinite(d) && Number.isFinite(t) ? { prixAchat: String(Math.round(d * t)) } : {}) }));
+  };
+  const valider = () => {
+    if (form.prixAchatTauxDollar) ecrire("tauxDollar", String(form.prixAchatTauxDollar));
+    if (form.isNew) {
+      const def = carac.defs.find((d) => d.nom === "Collection");
+      const v = def && form.caracValeurs?.[def.id] ? def.valeurs.find((x) => x.id === form.caracValeurs[def.id]) : null;
+      if (v) ecrire("derniereCollection", v.valeur);
+    }
+    onSubmit(form);
   };
   const achatF = Number(form.prixAchat), venteF = Number(form.prixVente);
   const margeF = form.prixAchat !== "" && venteF > 0 ? venteF - achatF : null;
@@ -449,6 +477,7 @@ function ArticleModal({ article, brands, carac, onError, onCancel, onSubmit }) {
             </select>
           </Field>
         )}
+        {lot5Actif && <ChampsCaracteristiques carac={carac} famille={form.famille} valeurs={form.caracValeurs || {}} onChange={(v) => set("caracValeurs", v)} onError={onError} seulement="Collection" titre={null} aide={form.isNew ? "La collection choisie est reprise pour les prochains articles que tu crées, jusqu'à ce que tu la changes." : undefined} />}
         <Field label="Désignation"><input value={form.designation} onChange={(e) => set("designation", e.target.value)} style={inputStyle} /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Marque">
@@ -462,19 +491,21 @@ function ArticleModal({ article, brands, carac, onError, onCancel, onSubmit }) {
           <div className="mt-1">
             <div className="grid grid-cols-2 gap-3">
               <Field label="Prix d'achat (€)"><input value={form.prixAchatEuro} onChange={(e) => changerEuro(e.target.value.replace(/[^0-9.,]/g, ""))} style={inputStyle} inputMode="decimal" /></Field>
-              <Field label="Prix d'achat (F CFA)"><input value={form.prixAchat} onChange={(e) => setForm((f) => ({ ...f, prixAchat: e.target.value.replace(/\D/g, ""), prixAchatEuro: "" }))} style={inputStyle} inputMode="numeric" /></Field>
+              <Field label="Prix d'achat (F CFA)"><input value={form.prixAchat} onChange={(e) => setForm((f) => ({ ...f, prixAchat: e.target.value.replace(/\D/g, ""), prixAchatEuro: "", prixAchatDollar: "", prixAchatTauxDollar: f.prixAchatTauxDollar }))} style={inputStyle} inputMode="numeric" /></Field>
+              <Field label="Prix d'achat ($)"><input value={form.prixAchatDollar} onChange={(e) => changerDollar(e.target.value.replace(/[^0-9.,]/g, ""), form.prixAchatTauxDollar)} style={inputStyle} inputMode="decimal" /></Field>
+              <Field label="Taux du dollar (F pour 1 $)"><input value={form.prixAchatTauxDollar} onChange={(e) => changerDollar(form.prixAchatDollar, e.target.value.replace(/[^0-9.,]/g, ""))} style={inputStyle} inputMode="decimal" placeholder="Ex. 590" /></Field>
             </div>
             {margeF !== null && <p className="text-xs -mt-2 mb-2" style={{ color: margeF >= 0 ? "#3F6B3A" : "#B3261E" }}>Marge : {fmt(margeF)} F — taux de marque {Math.round((margeF / venteF) * 1000) / 10} %</p>}
-            <p className="text-xs mb-2" style={{ color: "#6B5D52" }}>Visible uniquement par l'administratrice. 1 € = 655,957 F.</p>
+            <p className="text-xs mb-2" style={{ color: "#6B5D52" }}>Visible uniquement par l'administratrice. 1 € = 655,957 F. En dollars : le taux est à saisir (il change), il est repris pour l'article suivant.</p>
           </div>
         )}
-        <ChampsCaracteristiques carac={carac} famille={form.famille} valeurs={form.caracValeurs || {}} onChange={(v) => set("caracValeurs", v)} onError={onError} />
+        <ChampsCaracteristiques carac={carac} famille={form.famille} valeurs={form.caracValeurs || {}} onChange={(v) => set("caracValeurs", v)} onError={onError} sauf={["Collection", ...(publicsActifs && form.famille === "Chaussure" ? ["Genre"] : [])]} /* le Public remplace le Genre */ />
         {!form.isNew && (
           <p className="text-xs mt-3" style={{ color: "#6B5D52" }}>La famille et la marque ne sont pas modifiables après création (ça changerait la structure du stock déjà en place).</p>
      )}
         <div className="flex justify-end gap-3 mt-6">
           <button onClick={onCancel} className="px-4 py-2 rounded-lg text-sm" style={{ color: "#6B5D52" }}>Annuler</button>
-          <button onClick={() => onSubmit(form)} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>Enregistrer</button>
+          <button onClick={valider} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>Enregistrer</button>
         </div>
       </div>
     </div>
@@ -734,6 +765,9 @@ function EtatStockSection({ articles, brands = [], estAdmin }) {
   const [filtreFamille, setFiltreFamille] = useState("Tous");
   const [filtreQuantite, setFiltreQuantite] = useState("tous");
   const [filtreActif, setFiltreActif] = useState("tous");
+  const [filtreCollection, setFiltreCollection] = useState("");
+  const collectionsEtat = useMemo(() => [...new Set(articles.map((a) => a.collection).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr", { numeric: true })), [articles]);
+  const dansCollection = (a) => !filtreCollection || (filtreCollection === "__aucune" ? !a.collection : a.collection === filtreCollection);
   const [parametresStock, setParametresStock] = useState(null);
   const [marqueOuverte, setMarqueOuverte] = useState(null);
   const [reassortOuvert, setReassortOuvert] = useState(false);
@@ -744,6 +778,7 @@ function EtatStockSection({ articles, brands = [], estAdmin }) {
   useEffect(() => { api.articles.parametresStock().then(setParametresStock).catch(() => {}); }, []);
 
   const filtered = articles.filter((a) => {
+    if (!dansCollection(a)) return false;
     if (filtreFamille !== "Tous" && a.famille !== filtreFamille) return false;
     if (filtreQuantite === "nulle" && totalStock(a) !== 0) return false;
     if (filtreQuantite === "stock" && totalStock(a) === 0) return false;
@@ -757,6 +792,7 @@ function EtatStockSection({ articles, brands = [], estAdmin }) {
   // ensuite sa propre famille par-dessus, pour que "Actifs uniquement" / "En veille uniquement"
   // se reflète aussi dans les encarts, pas seulement dans le tableau détaillé en dessous.
   const articlesPourEncarts = articles.filter((a) => {
+    if (!dansCollection(a)) return false;
     if (filtreQuantite === "nulle" && totalStock(a) !== 0) return false;
     if (filtreQuantite === "stock" && totalStock(a) === 0) return false;
     if (filtreQuantite === "bas" && !articleEnStockBas(a, parametresStock)) return false;
@@ -841,6 +877,14 @@ function EtatStockSection({ articles, brands = [], estAdmin }) {
           </button>
         ))}
       </div>
+      {collectionsEtat.length > 0 && (
+        <div className="mb-3 flex items-center gap-2 flex-wrap">
+          <span className="text-sm" style={{ color: "#6B5D52" }}>Collection :</span>
+          <select value={filtreCollection} onChange={(e) => setFiltreCollection(e.target.value)} style={{ ...selectStyle, width: "auto", marginTop: 0 }}>
+            <option value="">Toutes les collections</option>{collectionsEtat.map((c) => <option key={c} value={c}>{c}</option>)}<option value="__aucune">Sans collection</option>
+          </select>
+        </div>
+      )}
       <div className="flex gap-2 mb-5">
         {[["tous", "Actifs + en veille"], ["actifs", "Actifs uniquement"], ["veille", "En veille uniquement"]].map(([id, label]) => (
           <button key={id} onClick={() => setFiltreActif(id)} className="px-4 py-2 rounded-full text-sm font-medium"
