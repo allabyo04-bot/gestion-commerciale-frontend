@@ -71,7 +71,7 @@ export function BadgesCaracteristiques({ carac, article }) {
 
 // Champs de la fiche article (fenêtre « Nouvel article » / « Modifier »).
 // Saisie assistée : on tape les premières lettres, la liste se réduit ; une valeur absente peut être créée d'un clic.
-function ChampValeur({ def, valeurId, onChoisir, onCreer }) {
+function ChampValeur({ def, valeurId, onChoisir, onCreer, enAttente }) {
   const valeurs = def.valeurs.filter((v) => v.actif || v.id === valeurId);
   const choisie = valeurs.find((v) => v.id === valeurId);
   const [texte, setTexte] = useState(choisie?.valeur || "");
@@ -82,14 +82,17 @@ function ChampValeur({ def, valeurId, onChoisir, onCreer }) {
   const propositions = valeurs.filter((v) => !q || norm(v.valeur).includes(q)).slice(0, 8);
   const exacte = valeurs.find((v) => norm(v.valeur) === q);
   const peutCreer = q && !exacte;
+  // Texte tapé qui ne correspond à aucune valeur : signalé au formulaire pour ne pas l'oublier à l'enregistrement.
+  useEffect(() => { if (enAttente) enAttente.current[def.id] = peutCreer ? texte.trim() : ""; return () => { if (enAttente) delete enAttente.current[def.id]; }; }, [peutCreer, texte]); // eslint-disable-line react-hooks/exhaustive-deps
   const taper = (t) => { setTexte(t); setOuvert(true); if (!t.trim() && valeurId) onChoisir(""); };
   const prendre = (v) => { setTexte(v.valeur); setOuvert(false); onChoisir(v.id); };
   return (
     <div className="relative">
       <input value={texte} onChange={(e) => taper(e.target.value)} onFocus={() => setOuvert(true)} onBlur={() => setTimeout(() => setOuvert(false), 150)}
-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (exacte) prendre(exacte); else if (propositions.length === 1) prendre(propositions[0]); } }}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (exacte) prendre(exacte); else if (propositions.length === 1) prendre(propositions[0]); else if (peutCreer) { setOuvert(false); onCreer(texte.trim()); } } }}
         placeholder="Taper pour chercher…" autoComplete="off" style={inputStyle} />
       {texte && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setTexte(""); onChoisir(""); }} className="absolute right-2 top-1/2 -translate-y-1/2 text-xs" style={{ color: "#6B5D52" }} aria-label="Effacer">✕</button>}
+      {!ouvert && peutCreer && <p className="text-xs mt-1" style={{ color: "#B3261E" }}>⚠ « {texte.trim()} » n'existe pas encore : appuie sur Entrée ou clique dans le champ puis sur « ➕ Créer ».</p>}
       {ouvert && (propositions.length > 0 || peutCreer) && (
         <div className="absolute z-20 w-full mt-1 rounded-lg overflow-hidden" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2", maxHeight: "220px", overflowY: "auto" }}>
           {propositions.map((v) => <button key={v.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => prendre(v)} className="w-full text-left px-3 py-2 text-sm" style={{ borderTop: "1px solid #EFE7D9" }}>{v.valeur}</button>)}
@@ -101,7 +104,7 @@ function ChampValeur({ def, valeurId, onChoisir, onCreer }) {
 }
 
 // `seulement` : n'affiche que la caractéristique de ce nom ; `sauf` : liste de noms à ne pas afficher (ex. « Genre » quand le Public fait le travail).
-export function ChampsCaracteristiques({ carac, famille, valeurs, onChange, onError, seulement, sauf = [], titre = "Caractéristiques", aide, compact = false, colonnes = 2 }) {
+export function ChampsCaracteristiques({ carac, famille, valeurs, onChange, onError, seulement, sauf = [], titre = "Caractéristiques", aide, compact = false, colonnes = 2, enAttente }) {
   if (!carac.actif) return null;
   const defs = carac.defs.filter((d) => concerne(d, famille) && (!seulement || d.nom.trim().toLowerCase() === seulement.toLowerCase()) && !sauf.some((n) => n.toLowerCase() === d.nom.trim().toLowerCase()));
   if (!defs.length) return null;
@@ -118,7 +121,7 @@ export function ChampsCaracteristiques({ carac, famille, valeurs, onChange, onEr
       <div className={`grid gap-x-3 ${colonnes === 3 ? "grid-cols-2 sm:grid-cols-3" : colonnes === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
         {defs.map((d) => (
           <Field key={d.id} label={d.nom}>
-            <ChampValeur def={d} valeurId={valeurs[d.id] || ""} onChoisir={(id) => onChange({ ...valeurs, [d.id]: id })} onCreer={(t) => creer(d, t)} />
+            <ChampValeur def={d} enAttente={enAttente} valeurId={valeurs[d.id] || ""} onChoisir={(id) => onChange({ ...valeurs, [d.id]: id })} onCreer={(t) => creer(d, t)} />
           </Field>
         ))}
       </div>

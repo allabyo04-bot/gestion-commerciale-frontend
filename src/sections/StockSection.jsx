@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, Fragment } from "react";
 import { Plus, Pencil, Trash2, Package, Tag, ChevronRight, X, Search, PauseCircle } from "lucide-react";
 import { api } from "../api.js";
 import { FAMILLES, BOUTIQUES, POINTURES, fmt } from "../constants.js";
@@ -459,7 +459,10 @@ function ArticleModal({ article, brands, carac, erreur, onError, onCancel, onSub
     const v = brut.replace(/[^0-9.,]/g, ""), t = nombre(v), d = nombre(form.prixAchatDollar);
     setForm((f) => ({ ...f, prixAchatTauxDollar: v, prixAchat: f.prixAchatDollar !== "" && Number.isFinite(d) && Number.isFinite(t) && t > 0 ? String(Math.round(d * t)) : "" }));
   };
+  const enAttente = useRef({}); // valeurs de caractéristiques tapées mais pas encore créées
   const valider = (continuer = false) => {
+    const oubliee = Object.entries(enAttente.current).find(([, t]) => t);
+    if (oubliee) { onError(`« ${oubliee[1]} » n'existe pas encore dans la liste : appuie sur Entrée dans le champ (ou clique sur « ➕ Créer ») avant d'enregistrer.`); return; }
     if (form.prixAchatTauxDollar && devise === "USD") ecrire("tauxDollar", String(form.prixAchatTauxDollar));
     if (form.isNew && defCollection) {
       const v = form.caracValeurs?.[defCollection.id] ? defCollection.valeurs.find((x) => x.id === form.caracValeurs[defCollection.id]) : null;
@@ -501,7 +504,7 @@ function ArticleModal({ article, brands, carac, erreur, onError, onCancel, onSub
               </div>
             ) : <div />}
             <div className={flash}>
-              {lot5Actif && <ChampsCaracteristiques carac={carac} famille={form.famille} valeurs={form.caracValeurs || {}} onChange={(v) => set("caracValeurs", v)} onError={onError} seulement="Collection" titre={null} compact colonnes={1} />}
+              {lot5Actif && <ChampsCaracteristiques carac={carac} famille={form.famille} valeurs={form.caracValeurs || {}} onChange={(v) => set("caracValeurs", v)} onError={onError} seulement="Collection" titre={null} compact colonnes={1} enAttente={enAttente} />}
             </div>
           </div>
           {lot5Actif && form.isNew && !serie && <p className="text-xs -mt-1 mb-2" style={{ color: "#6B5D52" }}>La collection choisie est reprise pour les prochains articles, jusqu'à ce que tu la changes.</p>}
@@ -533,7 +536,7 @@ function ArticleModal({ article, brands, carac, erreur, onError, onCancel, onSub
               </p>
             </div>
           )}
-          <ChampsCaracteristiques carac={carac} famille={form.famille} valeurs={form.caracValeurs || {}} onChange={(v) => set("caracValeurs", v)} onError={onError} sauf={["Collection", ...(publicsActifs && form.famille === "Chaussure" ? ["Genre"] : [])]} colonnes={3} />
+          <ChampsCaracteristiques carac={carac} famille={form.famille} valeurs={form.caracValeurs || {}} onChange={(v) => set("caracValeurs", v)} onError={onError} sauf={["Collection", ...(publicsActifs && form.famille === "Chaussure" ? ["Genre"] : [])]} colonnes={3} enAttente={enAttente} />
           {!form.isNew && (
             <p className="text-xs mt-3" style={{ color: "#6B5D52" }}>La famille et la marque ne sont pas modifiables après création (ça changerait la structure du stock déjà en place).</p>
           )}
