@@ -508,6 +508,19 @@ function ArticleModal({ article, brands, carac, erreur, onError, onCancel, onSub
     }
     onSubmit(form, continuer);
   };
+  // Sur Mac la barre de défilement est invisible au repos : on affiche un bandeau tant qu'il reste des champs plus bas.
+  const zoneRef = useRef(null);
+  const [resteEnBas, setResteEnBas] = useState(false);
+  const mesurer = useCallback(() => {
+    const z = zoneRef.current;
+    if (z) setResteEnBas(z.scrollHeight - z.scrollTop - z.clientHeight > 12);
+  }, []);
+  useEffect(() => {
+    mesurer();
+    const t = setTimeout(mesurer, 300);
+    window.addEventListener("resize", mesurer);
+    return () => { clearTimeout(t); window.removeEventListener("resize", mesurer); };
+  });
   const achatF = Number(form.prixAchat), venteF = Number(form.prixVente);
   const margeF = form.prixAchat !== "" && venteF > 0 ? venteF - achatF : null;
   const serie = article._serie > 0; // on enchaîne les articles : ce qui est conservé clignote un instant
@@ -520,7 +533,8 @@ function ArticleModal({ article, brands, carac, erreur, onError, onCancel, onSub
           <p className="font-display text-lg font-semibold">{form.isNew ? "Nouvel article" : "Modifier l'article"}</p>
           <button onClick={onCancel}><X size={18} color="#6B5D52" /></button>
         </div>
-        <div className="px-6 overflow-y-auto flex-1">
+        <div className="relative flex-1 min-h-0 flex flex-col">
+        <div ref={zoneRef} onScroll={mesurer} className="px-6 overflow-y-auto flex-1 defilement-visible">
           {erreur && <div className="rounded-lg p-3 mb-3 text-sm" style={{ background: "#FBE9E5", color: "#8A3326" }}>{erreur}</div>}
           {serie && <div className="rounded-lg p-3 mb-3 text-sm" style={{ background: "#EAF4EA", color: "#2F5A3A" }}>✓ Article n° {article._serie} enregistré{article._dernier ? ` (${article._dernier})` : ""}. On continue la série : <strong>famille, public, collection et marque sont conservés</strong> (surlignés ci-dessous). Change-les si besoin.</div>}
           {!form.isNew && <Field label="Référence"><div style={{ ...inputStyle, background: "#F1E9DC", color: "#6B5D52" }}>{form.reference}</div></Field>}
@@ -581,6 +595,12 @@ function ArticleModal({ article, brands, carac, erreur, onError, onCancel, onSub
             <p className="text-xs mt-3" style={{ color: "#6B5D52" }}>La famille et la marque ne sont pas modifiables après création (ça changerait la structure du stock déjà en place).</p>
           )}
           <div className="h-3" />
+        </div>
+        {resteEnBas && (
+          <button type="button" onClick={() => zoneRef.current?.scrollTo({ top: zoneRef.current.scrollHeight, behavior: "smooth" })} className="absolute bottom-0 left-0 right-0 py-2 text-sm font-medium text-center" style={{ background: "linear-gradient(to top, #FFFDF9 70%, rgba(255,253,249,0))", color: "#8C3B2E" }}>
+            ↓ Il reste des champs plus bas — clique ici ou fais défiler
+          </button>
+        )}
         </div>
         <div className="flex flex-wrap justify-end gap-3 px-6 py-4" style={{ borderTop: "1px solid #EFE7D9" }}>
           <button onClick={onCancel} className="px-4 py-2 rounded-lg text-sm" style={{ color: "#6B5D52" }}>Annuler</button>
