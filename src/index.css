@@ -42,3 +42,6 @@ body {
   }
   body { background: #fff !important; }
 }
+/* Série d'articles : les champs conservés clignotent brièvement pour attirer l'attention (3 fois, puis s'arrêtent). */
+@keyframes flashSerie { 0%, 100% { background: transparent; box-shadow: none; } 50% { background: #FFF1B8; box-shadow: 0 0 0 4px #FFF1B8; } }
+.flash-serie { animation: flashSerie 1s ease-in-out 3; border-radius: 10px; }

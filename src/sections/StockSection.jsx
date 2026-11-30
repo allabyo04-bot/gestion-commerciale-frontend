@@ -109,14 +109,21 @@ useEffect(() => { if (tab === "historique") loadMouvements(articleFiltreId); }, 
   const openNewArticle = () => setModalArticle({ isNew: true, designation: "", famille: "Chaussure", marqueId: brands?.[0]?.id || "", prixVente: "" });
   const openEditArticle = (a) => setModalArticle({ ...a, isNew: false, caracValeurs: { ...(carac.liens.get(a.id) || {}) } });
 
-  const submitArticle = async (form) => {
+  const submitArticle = async (form, continuer = false) => {
     if (!form.designation.trim() || !form.marqueId || !form.prixVente) { setError("Désignation, marque et prix de vente sont obligatoires."); return; }
     try {
       let articleId = form.id;
       if (form.isNew) articleId = (await api.articles.create(form)).id;
       else await api.articles.update(form.id, { designation: form.designation, prixVente: form.prixVente, actif: form.actif, ...(lot5 && estAdmin ? { prixAchat: form.prixAchat, prixAchatEuro: form.prixAchatEuro, prixAchatDollar: form.prixAchatDollar, prixAchatTauxDollar: form.prixAchatTauxDollar } : {}) });
       if (lot5 && form.caracValeurs && Object.keys(form.caracValeurs).length) { await api.caracteristiques.setArticle(articleId, form.caracValeurs); await carac.recharger(); }
-      setModalArticle(null); setError(""); load();
+      setError("");
+      if (continuer && form.isNew) {
+        // Série : on repart d'un formulaire vide en gardant famille, public, marque et collection.
+        const defCol = carac.defs.find((d) => d.nom.trim().toLowerCase() === "collection");
+        const garde = defCol && form.caracValeurs?.[defCol.id] ? { [defCol.id]: form.caracValeurs[defCol.id] } : {};
+        setModalArticle({ isNew: true, designation: "", famille: form.famille, publicCible: form.publicCible, marqueId: form.marqueId, prixVente: "", caracValeurs: garde, _serie: (modalArticle?._serie || 0) + 1, _dernier: form.designation.trim(), _cle: Date.now() });
+      } else setModalArticle(null);
+      load();
     } catch (e) { setError(e.message); }
   };
 
@@ -392,7 +399,7 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
       {tab === "reception" && <ReceptionSection articles={articles} onApplique={load} />}
         </div>
       </div>
-      {modalArticle && <ArticleModal article={modalArticle} brands={brands} carac={carac} onError={setError} onCancel={() => setModalArticle(null)} onSubmit={submitArticle} />}
+      {modalArticle && <ArticleModal key={modalArticle._cle || "m"} article={modalArticle} brands={brands} carac={carac} erreur={error} onError={setError} onCancel={() => { setModalArticle(null); setError(""); }} onSubmit={submitArticle} />}
       {editingArticle && (
         <StockEditorModal
           article={editingArticle}
@@ -417,95 +424,125 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
   );
 }
 
-function ArticleModal({ article, brands, carac, onError, onCancel, onSubmit }) {
+function ArticleModal({ article, brands, carac, erreur, onError, onCancel, onSubmit }) {
   const { actif: publicsActifs, publics } = usePointures();
   const { user: utilisateur, fonctions: fonctionsFiche } = useAuth();
   const voitAchat = !!fonctionsFiche?.lot5 && !!utilisateur?.role?.systeme; // prix d'achat : réservé à l'administratrice
   const lot5Actif = !!fonctionsFiche?.lot5;
   const lire = (cle) => { try { return localStorage.getItem(cle) || ""; } catch { return ""; } };
   const ecrire = (cle, v) => { try { localStorage.setItem(cle, v); } catch { /* sans importance */ } };
+  const defCollection = carac.defs.find((d) => d.nom.trim().toLowerCase() === "collection");
+  const virgule = (v) => (v != null ? String(v).replace(".", ",") : "");
   const [form, setForm] = useState(() => {
-    const f = { ...article, prixAchat: article.prixAchat != null ? String(article.prixAchat) : "", prixAchatEuro: article.prixAchatEuro != null ? String(article.prixAchatEuro).replace(".", ",") : "",
-      prixAchatDollar: article.prixAchatDollar != null ? String(article.prixAchatDollar).replace(".", ",") : "", prixAchatTauxDollar: article.prixAchatTauxDollar != null ? String(article.prixAchatTauxDollar).replace(".", ",") : (article.isNew ? lire("tauxDollar") : "") };
+    const f = { ...article, prixAchat: article.prixAchat != null ? String(article.prixAchat) : "", prixAchatEuro: virgule(article.prixAchatEuro), prixAchatDollar: virgule(article.prixAchatDollar),
+      prixAchatTauxDollar: article.prixAchatTauxDollar != null ? virgule(article.prixAchatTauxDollar) : (article.isNew ? lire("tauxDollar") : "") };
     // Nouvel article : la collection choisie pour le précédent est reprise d'office (elle vaut pour toute la série).
-    if (article.isNew && lot5Actif) {
-      const def = carac.defs.find((d) => d.nom.trim().toLowerCase() === "collection");
+    if (article.isNew && lot5Actif && defCollection) {
       const retenue = lire("derniereCollection").toLowerCase();
-      const v = def && retenue ? def.valeurs.find((x) => x.actif && x.valeur.toLowerCase() === retenue) : null;
-      if (v) f.caracValeurs = { ...(f.caracValeurs || {}), [def.id]: v.id };
+      const v = retenue ? defCollection.valeurs.find((x) => x.actif && x.valeur.toLowerCase() === retenue) : null;
+      if (v) f.caracValeurs = { ...(f.caracValeurs || {}), [defCollection.id]: v.id };
     }
     return f;
   });
+  // Devise du prix d'achat : une seule saisie à la fois (F CFA, euros ou dollars).
+  const [devise, setDevise] = useState(() => (article.prixAchatDollar != null ? "USD" : article.prixAchatEuro != null ? "EUR" : article.isNew ? (lire("deviseAchat") || "F") : "F"));
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const nombre = (v) => Number(String(v).replace(",", "."));
-  const changerEuro = (v) => {
-    const e = nombre(v);
-    setForm((f) => ({ ...f, prixAchatEuro: v, prixAchatDollar: "", ...(v !== "" && Number.isFinite(e) ? { prixAchat: String(Math.round(e * 655.957)) } : {}) }));
+  const changerDevise = (d) => { setDevise(d); ecrire("deviseAchat", d); setForm((f) => ({ ...f, prixAchat: "", prixAchatEuro: "", prixAchatDollar: "" })); };
+  const saisirMontant = (brut) => {
+    if (devise === "F") return setForm((f) => ({ ...f, prixAchat: brut.replace(/\D/g, ""), prixAchatEuro: "", prixAchatDollar: "" }));
+    const v = brut.replace(/[^0-9.,]/g, ""), n = nombre(v);
+    if (devise === "EUR") return setForm((f) => ({ ...f, prixAchatEuro: v, prixAchatDollar: "", prixAchat: v !== "" && Number.isFinite(n) ? String(Math.round(n * 655.957)) : "" }));
+    setForm((f) => { const t = nombre(f.prixAchatTauxDollar); return { ...f, prixAchatDollar: v, prixAchatEuro: "", prixAchat: v !== "" && Number.isFinite(n) && Number.isFinite(t) && t > 0 ? String(Math.round(n * t)) : "" }; });
   };
-  const changerDollar = (dollar, taux) => {
-    const d = nombre(dollar), t = nombre(taux);
-    setForm((f) => ({ ...f, prixAchatDollar: dollar, prixAchatTauxDollar: taux, prixAchatEuro: "", ...(dollar !== "" && taux !== "" && Number.isFinite(d) && Number.isFinite(t) ? { prixAchat: String(Math.round(d * t)) } : {}) }));
+  const saisirTaux = (brut) => {
+    const v = brut.replace(/[^0-9.,]/g, ""), t = nombre(v), d = nombre(form.prixAchatDollar);
+    setForm((f) => ({ ...f, prixAchatTauxDollar: v, prixAchat: f.prixAchatDollar !== "" && Number.isFinite(d) && Number.isFinite(t) && t > 0 ? String(Math.round(d * t)) : "" }));
   };
-  const valider = () => {
-    if (form.prixAchatTauxDollar) ecrire("tauxDollar", String(form.prixAchatTauxDollar));
-    if (form.isNew) {
-      const def = carac.defs.find((d) => d.nom.trim().toLowerCase() === "collection");
-      const v = def && form.caracValeurs?.[def.id] ? def.valeurs.find((x) => x.id === form.caracValeurs[def.id]) : null;
+  const valider = (continuer = false) => {
+    if (form.prixAchatTauxDollar && devise === "USD") ecrire("tauxDollar", String(form.prixAchatTauxDollar));
+    if (form.isNew && defCollection) {
+      const v = form.caracValeurs?.[defCollection.id] ? defCollection.valeurs.find((x) => x.id === form.caracValeurs[defCollection.id]) : null;
       if (v) ecrire("derniereCollection", v.valeur);
     }
-    onSubmit(form);
+    onSubmit(form, continuer);
   };
   const achatF = Number(form.prixAchat), venteF = Number(form.prixVente);
   const margeF = form.prixAchat !== "" && venteF > 0 ? venteF - achatF : null;
+  const serie = article._serie > 0; // on enchaîne les articles : ce qui est conservé clignote un instant
+  const flash = serie ? "flash-serie" : "";
+  const montantAchat = devise === "F" ? form.prixAchat : devise === "EUR" ? form.prixAchatEuro : form.prixAchatDollar;
   return (
     <div className="fixed inset-0 flex items-center justify-center p-4 z-10" style={{ background: "rgba(43,35,32,0.45)" }}>
-      <div className="rounded-xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto" style={{ background: "#FFFDF9" }}>
-        <div className="flex items-center justify-between mb-5">
+      <div className="rounded-xl max-w-3xl w-full max-h-[92vh] flex flex-col" style={{ background: "#FFFDF9" }}>
+        <div className="flex items-center justify-between px-6 pt-5 pb-3">
           <p className="font-display text-lg font-semibold">{form.isNew ? "Nouvel article" : "Modifier l'article"}</p>
           <button onClick={onCancel}><X size={18} color="#6B5D52" /></button>
         </div>
-        {!form.isNew && <Field label="Référence"><div style={{ ...inputStyle, background: "#F1E9DC", color: "#6B5D52" }}>{form.reference}</div></Field>}
-      <Field label="Famille">
-          <select value={form.famille} onChange={(e) => set("famille", e.target.value)} style={inputStyle} disabled={!form.isNew}>
-            {FAMILLES.map((f) => <option key={f}>{f}</option>)}
-          </select>
-        </Field>
-        {publicsActifs && form.famille === "Chaussure" && (
-          <Field label="Public">
-            <select value={form.publicCible || "FEMME"} onChange={(e) => set("publicCible", e.target.value)} style={inputStyle} disabled={!form.isNew}>
-              {publics.map((p) => <option key={p.id} value={p.id}>{p.libelle}</option>)}
-            </select>
-          </Field>
-        )}
-        {lot5Actif && <ChampsCaracteristiques carac={carac} famille={form.famille} valeurs={form.caracValeurs || {}} onChange={(v) => set("caracValeurs", v)} onError={onError} seulement="Collection" titre={null} aide={form.isNew ? "La collection choisie est reprise pour les prochains articles que tu crées, jusqu'à ce que tu la changes." : undefined} />}
-        <Field label="Désignation"><input value={form.designation} onChange={(e) => set("designation", e.target.value)} style={inputStyle} /></Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Marque">
-            <select value={form.marqueId} onChange={(e) => set("marqueId", e.target.value)} style={inputStyle} disabled={!form.isNew}>
-              <option value="">— Choisir —</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.nom}</option>)}
-            </select>
-          </Field>
-          <Field label="Prix de vente (F CFA)"><input value={form.prixVente} onChange={(e) => set("prixVente", e.target.value.replace(/\D/g, ""))} style={inputStyle} inputMode="numeric" /></Field>
-        </div>
-        {voitAchat && (
-          <div className="mt-1">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Prix d'achat (€)"><input value={form.prixAchatEuro} onChange={(e) => changerEuro(e.target.value.replace(/[^0-9.,]/g, ""))} style={inputStyle} inputMode="decimal" /></Field>
-              <Field label="Prix d'achat (F CFA)"><input value={form.prixAchat} onChange={(e) => setForm((f) => ({ ...f, prixAchat: e.target.value.replace(/\D/g, ""), prixAchatEuro: "", prixAchatDollar: "", prixAchatTauxDollar: f.prixAchatTauxDollar }))} style={inputStyle} inputMode="numeric" /></Field>
-              <Field label="Prix d'achat ($)"><input value={form.prixAchatDollar} onChange={(e) => changerDollar(e.target.value.replace(/[^0-9.,]/g, ""), form.prixAchatTauxDollar)} style={inputStyle} inputMode="decimal" /></Field>
-              <Field label="Taux du dollar (F pour 1 $)"><input value={form.prixAchatTauxDollar} onChange={(e) => changerDollar(form.prixAchatDollar, e.target.value.replace(/[^0-9.,]/g, ""))} style={inputStyle} inputMode="decimal" placeholder="Ex. 590" /></Field>
+        <div className="px-6 overflow-y-auto flex-1">
+          {erreur && <div className="rounded-lg p-3 mb-3 text-sm" style={{ background: "#FBE9E5", color: "#8A3326" }}>{erreur}</div>}
+          {serie && <div className="rounded-lg p-3 mb-3 text-sm" style={{ background: "#EAF4EA", color: "#2F5A3A" }}>✓ Article n° {article._serie} enregistré{article._dernier ? ` (${article._dernier})` : ""}. On continue la série : <strong>famille, public, collection et marque sont conservés</strong> (surlignés ci-dessous). Change-les si besoin.</div>}
+          {!form.isNew && <Field label="Référence"><div style={{ ...inputStyle, background: "#F1E9DC", color: "#6B5D52" }}>{form.reference}</div></Field>}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3">
+            <div className={flash}>
+              <Field label="Famille">
+                <select value={form.famille} onChange={(e) => set("famille", e.target.value)} style={inputStyle} disabled={!form.isNew}>
+                  {FAMILLES.map((f) => <option key={f}>{f}</option>)}
+                </select>
+              </Field>
             </div>
-            {margeF !== null && <p className="text-xs -mt-2 mb-2" style={{ color: margeF >= 0 ? "#3F6B3A" : "#B3261E" }}>Marge : {fmt(margeF)} F — taux de marque {Math.round((margeF / venteF) * 1000) / 10} %</p>}
-            <p className="text-xs mb-2" style={{ color: "#6B5D52" }}>Visible uniquement par l'administratrice. 1 € = 655,957 F. En dollars : le taux est à saisir (il change), il est repris pour l'article suivant.</p>
+            {publicsActifs && form.famille === "Chaussure" ? (
+              <div className={flash}>
+                <Field label="Public">
+                  <select value={form.publicCible || "FEMME"} onChange={(e) => set("publicCible", e.target.value)} style={inputStyle} disabled={!form.isNew}>
+                    {publics.map((p) => <option key={p.id} value={p.id}>{p.libelle}</option>)}
+                  </select>
+                </Field>
+              </div>
+            ) : <div />}
+            <div className={flash}>
+              {lot5Actif && <ChampsCaracteristiques carac={carac} famille={form.famille} valeurs={form.caracValeurs || {}} onChange={(v) => set("caracValeurs", v)} onError={onError} seulement="Collection" titre={null} compact colonnes={1} />}
+            </div>
           </div>
-        )}
-        <ChampsCaracteristiques carac={carac} famille={form.famille} valeurs={form.caracValeurs || {}} onChange={(v) => set("caracValeurs", v)} onError={onError} sauf={["Collection", ...(publicsActifs && form.famille === "Chaussure" ? ["Genre"] : [])]} /* le Public remplace le Genre */ />
-        {!form.isNew && (
-          <p className="text-xs mt-3" style={{ color: "#6B5D52" }}>La famille et la marque ne sont pas modifiables après création (ça changerait la structure du stock déjà en place).</p>
-     )}
-        <div className="flex justify-end gap-3 mt-6">
+          {lot5Actif && form.isNew && !serie && <p className="text-xs -mt-1 mb-2" style={{ color: "#6B5D52" }}>La collection choisie est reprise pour les prochains articles, jusqu'à ce que tu la changes.</p>}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3">
+            <Field label="Désignation"><input value={form.designation} onChange={(e) => set("designation", e.target.value)} style={inputStyle} autoFocus={serie} /></Field>
+            <div className={flash}>
+              <Field label="Marque">
+                <select value={form.marqueId} onChange={(e) => set("marqueId", e.target.value)} style={inputStyle} disabled={!form.isNew}>
+                  <option value="">— Choisir —</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.nom}</option>)}
+                </select>
+              </Field>
+            </div>
+            <Field label="Prix de vente (F CFA)"><input value={form.prixVente} onChange={(e) => set("prixVente", e.target.value.replace(/\D/g, ""))} style={inputStyle} inputMode="numeric" /></Field>
+          </div>
+          {voitAchat && (
+            <div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3">
+                <Field label="Prix d'achat en">
+                  <select value={devise} onChange={(e) => changerDevise(e.target.value)} style={inputStyle}>
+                    <option value="F">F CFA</option><option value="EUR">Euros (€)</option><option value="USD">Dollars ($)</option>
+                  </select>
+                </Field>
+                <Field label={`Montant (${devise === "F" ? "F CFA" : devise === "EUR" ? "€" : "$"})`}><input value={montantAchat} onChange={(e) => saisirMontant(e.target.value)} style={inputStyle} inputMode={devise === "F" ? "numeric" : "decimal"} /></Field>
+                {devise === "USD" ? <Field label="Taux du dollar (F pour 1 $)"><input value={form.prixAchatTauxDollar} onChange={(e) => saisirTaux(e.target.value)} style={inputStyle} inputMode="decimal" placeholder="Ex. 590" /></Field>
+                  : <Field label="Prix d'achat en francs"><div style={{ ...inputStyle, background: "#F1E9DC", color: "#3A332E" }}>{form.prixAchat !== "" ? `${fmt(achatF)} F` : "—"}</div></Field>}
+              </div>
+              <p className="text-xs mb-2 -mt-1" style={{ color: margeF === null ? "#6B5D52" : margeF >= 0 ? "#3F6B3A" : "#B3261E" }}>
+                {devise === "USD" && form.prixAchat !== "" ? `= ${fmt(achatF)} F · ` : ""}{margeF !== null ? `Marge : ${fmt(margeF)} F — taux de marque ${Math.round((margeF / venteF) * 1000) / 10} %` : "Visible uniquement par l'administratrice. 1 € = 655,957 F. En dollars, saisis le taux du jour (repris pour l'article suivant)."}
+              </p>
+            </div>
+          )}
+          <ChampsCaracteristiques carac={carac} famille={form.famille} valeurs={form.caracValeurs || {}} onChange={(v) => set("caracValeurs", v)} onError={onError} sauf={["Collection", ...(publicsActifs && form.famille === "Chaussure" ? ["Genre"] : [])]} colonnes={3} />
+          {!form.isNew && (
+            <p className="text-xs mt-3" style={{ color: "#6B5D52" }}>La famille et la marque ne sont pas modifiables après création (ça changerait la structure du stock déjà en place).</p>
+          )}
+          <div className="h-3" />
+        </div>
+        <div className="flex flex-wrap justify-end gap-3 px-6 py-4" style={{ borderTop: "1px solid #EFE7D9" }}>
           <button onClick={onCancel} className="px-4 py-2 rounded-lg text-sm" style={{ color: "#6B5D52" }}>Annuler</button>
-          <button onClick={valider} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>Enregistrer</button>
+          {form.isNew && <button onClick={() => valider(true)} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ border: "1px solid #8C3B2E", color: "#8C3B2E" }}>Enregistrer et créer un autre</button>}
+          <button onClick={() => valider(false)} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>Enregistrer</button>
         </div>
       </div>
     </div>

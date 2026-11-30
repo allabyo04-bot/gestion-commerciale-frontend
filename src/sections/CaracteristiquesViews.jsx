@@ -101,7 +101,7 @@ function ChampValeur({ def, valeurId, onChoisir, onCreer }) {
 }
 
 // `seulement` : n'affiche que la caractéristique de ce nom ; `sauf` : liste de noms à ne pas afficher (ex. « Genre » quand le Public fait le travail).
-export function ChampsCaracteristiques({ carac, famille, valeurs, onChange, onError, seulement, sauf = [], titre = "Caractéristiques", aide }) {
+export function ChampsCaracteristiques({ carac, famille, valeurs, onChange, onError, seulement, sauf = [], titre = "Caractéristiques", aide, compact = false, colonnes = 2 }) {
   if (!carac.actif) return null;
   const defs = carac.defs.filter((d) => concerne(d, famille) && (!seulement || d.nom.trim().toLowerCase() === seulement.toLowerCase()) && !sauf.some((n) => n.toLowerCase() === d.nom.trim().toLowerCase()));
   if (!defs.length) return null;
@@ -113,9 +113,9 @@ export function ChampsCaracteristiques({ carac, famille, valeurs, onChange, onEr
     } catch (e) { onError(e.message); }
   };
   return (
-    <div className="mt-4 pt-4" style={{ borderTop: "1px solid #EFE7D9" }}>
+    <div className={compact ? "" : "mt-4 pt-4"} style={compact ? undefined : { borderTop: "1px solid #EFE7D9" }}>
       {titre && <p className="text-xs font-mono uppercase tracking-wide mb-3" style={{ color: "#8C3B2E" }}>{titre}</p>}
-      <div className="grid grid-cols-2 gap-x-3">
+      <div className={`grid gap-x-3 ${colonnes === 3 ? "grid-cols-2 sm:grid-cols-3" : colonnes === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
         {defs.map((d) => (
           <Field key={d.id} label={d.nom}>
             <ChampValeur def={d} valeurId={valeurs[d.id] || ""} onChoisir={(id) => onChange({ ...valeurs, [d.id]: id })} onCreer={(t) => creer(d, t)} />
