@@ -42,9 +42,11 @@ export function SuiviRecusWhatsapp() {
       <ErrorBanner error={error} onClose={() => setError("")} />
       {d && (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="rounded-xl p-4" style={carte}><div className="text-xs" style={{ color: "#6B5D52" }}>Envoyés (total)</div><div className="text-2xl font-semibold" style={{ color: "#3F6B4A" }}>{d.totaux.envoyes}</div></div>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className="rounded-xl p-4" style={carte}><div className="text-xs" style={{ color: "#6B5D52" }}>Acceptés par WhatsApp</div><div className="text-2xl font-semibold" style={{ color: "#3F6B4A" }}>{d.totaux.envoyes}</div></div>
             <div className="rounded-xl p-4" style={carte}><div className="text-xs" style={{ color: "#6B5D52" }}>Échoués (total)</div><div className="text-2xl font-semibold" style={{ color: d.totaux.echecs ? "#B04A3B" : "#2B2118" }}>{d.totaux.echecs}</div></div>
+            <div className="rounded-xl p-4" style={carte}><div className="text-xs" style={{ color: "#6B5D52" }}>Remis sur le téléphone</div><div className="text-2xl font-semibold" style={{ color: "#3F6B4A" }}>{d.totaux.remis}</div></div>
+            <div className="rounded-xl p-4" style={carte}><div className="text-xs" style={{ color: "#6B5D52" }}>Sans nouvelle de la remise</div><div className="text-2xl font-semibold" style={{ color: d.totaux.sansNouvelle ? "#A8823D" : "#2B2118" }}>{d.totaux.sansNouvelle}</div></div>
             {parBoutique.map((b) => (
               <div key={b.boutique} className="rounded-xl p-4" style={carte}>
                 <div className="text-xs" style={{ color: "#6B5D52" }}>{b.boutique}</div>
@@ -76,6 +78,33 @@ export function SuiviRecusWhatsapp() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {d.derniers.length > 0 && (
+            <div>
+              <h4 className="font-semibold mb-2" style={{ color: "#2B2118" }}>Derniers reçus acceptés par WhatsApp</h4>
+              <p className="text-xs mb-2" style={{ color: "#6B5D52" }}>« Remis » ou « lu » = le message est bien arrivé sur le téléphone. « Accepté seulement » = WhatsApp l'a pris en charge mais n'a pas (encore) confirmé la remise ; si cela dure, le message n'est probablement pas arrivé (numéro sans WhatsApp, modèle bloqué, etc.).</p>
+              <div className="rounded-xl overflow-x-auto" style={carte}>
+                <table className="w-full text-sm">
+                  <thead><tr style={{ background: "#FBF7F0", color: "#6B5D52" }}><th className="text-left px-3 py-2">Date</th><th className="text-left px-3 py-2">Boutique</th><th className="text-left px-3 py-2">Vente</th><th className="text-left px-3 py-2">Cliente</th><th className="text-left px-3 py-2">Téléphone</th><th className="text-left px-3 py-2">État</th></tr></thead>
+                  <tbody>
+                    {d.derniers.map((e) => {
+                      const ok = e.etat === "delivered" || e.etat === "read";
+                      return (
+                        <tr key={e.id} style={{ borderTop: "1px solid #EAE1D2" }}>
+                          <td className="px-3 py-2 whitespace-nowrap">{new Date(e.date).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
+                          <td className="px-3 py-2">{e.boutique}</td>
+                          <td className="px-3 py-2">{e.vente || "—"}</td>
+                          <td className="px-3 py-2">{e.cliente || "—"}</td>
+                          <td className="px-3 py-2">{e.telephone || "—"}</td>
+                          <td className="px-3 py-2 font-medium" style={{ color: ok ? "#3F6B4A" : "#A8823D" }}>{e.etat === "read" ? "Lu" : e.etat === "delivered" ? "Remis" : e.etat === "sent" ? "Accepté seulement" : "Accepté, remise inconnue"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
