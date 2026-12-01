@@ -1,3 +1,4 @@
+import { useAuth } from "../context/AuthContext.jsx";
 import { useState, useEffect, useCallback } from "react";
 import { Plus, Pencil, Trash2, Store, X, KeyRound, UserCircle2 } from "lucide-react";
 import { api } from "../api.js";
@@ -127,6 +128,8 @@ export default function UtilisateursSection() {
 }
 
 function UserModal({ user, roles, onCancel, onSubmit }) {
+  const { user: moi } = useAuth();
+  const peutGererFinances = moi?.accesFinances !== false; // un compte sans accès aux finances ne voit pas ce réglage
   const [form, setForm] = useState(user);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   return (
@@ -162,9 +165,11 @@ function UserModal({ user, roles, onCancel, onSubmit }) {
         <label className="flex items-center gap-2 mt-4 text-sm" style={{ color: "#6B5D52" }}>
           <input type="checkbox" checked={form.actif} onChange={(e) => set("actif", e.target.checked)} /> Compte actif
         </label>
+        {peutGererFinances && (
         <label className="flex items-center gap-2 mt-2 text-sm" style={{ color: "#6B5D52" }}>
           <input type="checkbox" checked={form.accesFinances !== false} onChange={(e) => set("accesFinances", e.target.checked)} /> Accès aux finances (dépenses, budget, objectifs, trésorerie, fournisseurs, valeur du stock, prix d'achat)
         </label>
+        )}
         <Field label="Code de confirmation (action sensible)">
           <input type="password" value={form.codeConfirmation || ""} onChange={(e) => set("codeConfirmation", e.target.value)} style={inputStyle} placeholder="Connu uniquement de Djenie et Phil" />
         </Field>
