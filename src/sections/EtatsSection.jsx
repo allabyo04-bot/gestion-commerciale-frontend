@@ -242,7 +242,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
     ...(estAdmin && lot10 ? [{ id: "paiements-livreurs", label: "Paiements aux livreurs", icon: Truck }] : []),
     ...(estAdmin && fonctions.recuWhatsapp ? [{ id: "suivi-recus-wa", label: "Suivi des reçus WhatsApp", icon: BellRing }] : []),
     // Lot 7 (I1) : valeur du stock au prix d'achat et de vente, marge
-    ...(estAdmin && lot7 ? [{ id: "valeur-stock", label: "Valeur du stock et marge", icon: Store }] : []),
+    ...(estAdmin && user?.accesFinances !== false && lot7 ? [{ id: "valeur-stock", label: "Valeur du stock et marge", icon: Store }] : []),
     // Lot 2 (C1, D2, D3) : états sur les clientes et la fidélité
     ...(estAdmin && lot2 ? [{ id: "fiches-inc", label: "Fiches incomplètes", icon: Heart }, { id: "bonus-etat", label: "Bonus", icon: Award }, { id: "nouvelles-cl", label: "Nouvelles clientes", icon: Heart }] : []),
     // Lot 3 (F4, F3, G1) : analyses de ventes et de stock

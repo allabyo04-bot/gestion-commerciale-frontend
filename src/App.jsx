@@ -35,6 +35,7 @@ function Shell() {
   const [fideliteSubTabDemande, setFideliteSubTabDemande] = useState(null);
   const [nbRemisesEnAttente, setNbRemisesEnAttente] = useState(0);
   const estAdmin = !!user?.role?.systeme;
+  const financesOk = user?.accesFinances !== false; // décoché dans Administration > Utilisateurs pour masquer dépenses, budget, fournisseurs...
   useEffect(() => {
     if (!estAdmin) return;
     const rafraichir = async () => {
@@ -90,14 +91,14 @@ function Shell() {
     // Lots 1 et 10 : frais d'expédition à saisir au retour du livreur, remise de fin de journée, comptes des livreurs
     ...((fonctions.lot1 || fonctions.lot10) ? [{ id: "livreurs", label: "Livreurs", icon: Bike, perm: ["ventes", "livraison"] }] : []),
     { id: "etats", label: "États", icon: BarChart3, perm: "ventes" },
-    { id: "depenses", label: "Dépenses", icon: Wallet, perm: "ventes" },
+    ...(financesOk ? [{ id: "depenses", label: "Dépenses", icon: Wallet, perm: "ventes" }] : []),
     { id: "clients", label: "Clients", icon: Heart, perm: "clients" },
     // Chantier en cours, masqué tant que Djenie n'a pas donné le feu vert (voir constants.js).
     ...(estAdmin && FIDELITE_ACTIF ? [{ id: "fidelite", label: "Fidélité", icon: Crown }] : []),
     { id: "stock", label: "Stock", icon: Boxes, perm: ["stock", "stockLecture"] },
     // Lot 6 : obligations administratives (taxes, amendes, convocations, pièces), derrière l'interrupteur
-    ...(estAdmin && lot6 ? [{ id: "obligations", label: "Obligations", icon: FileWarning }] : []),
-    ...(estAdmin && lot7 ? [{ id: "fournisseurs", label: "Fournisseurs", icon: Handshake }] : []),
+    ...(estAdmin && financesOk && lot6 ? [{ id: "obligations", label: "Obligations", icon: FileWarning }] : []),
+    ...(estAdmin && financesOk && lot7 ? [{ id: "fournisseurs", label: "Fournisseurs", icon: Handshake }] : []),
     ...(estAdmin && lot9 ? [{ id: "rh", label: "Ressources humaines", icon: Briefcase }] : []),
     ...(!estAdmin && lot9 && employeLie ? [{ id: "mes-demandes", label: "Mes demandes", icon: ClipboardList }] : []),
     // Réservé à l'administrateur : un seul menu qui regroupe journal, remises, livraisons, listes, accès.
