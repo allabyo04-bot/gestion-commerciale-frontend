@@ -62,7 +62,7 @@ export function FraisExpedition() {
       {d && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {[["Coût net pour la boutique", d.totalBoutique, "réel − part cliente"], ["Coût réel total", d.totalReel, "payé aux livreurs"], ["Payé par les clientes", d.totalPartCliente, ""], ["Écart avec l'estimation", d.totalEcart, "réel − estimé"]].map(([t, v, n]) => (
+            {[["Coût net pour la boutique", d.totalBoutique, "réel − part payée par la cliente"], ["Coût réel total", d.totalReel, "payé aux livreurs"], ["Payé par les clientes", d.totalPartCliente, ""], ["Écart avec l'estimation", d.totalEcart, "réel − estimé"]].map(([t, v, n]) => (
               <div key={t} className="rounded-xl p-4" style={carte}><p className="text-xs mb-1" style={{ color: "#6B5D52" }}>{t}</p><p className="font-display text-2xl font-semibold">{v > 0 && t.startsWith("Écart") ? "+" : ""}{fmt(v)} F</p>{n && <p className="text-[11px]" style={{ color: "#8A7B6F" }}>{n}</p>}</div>
             ))}
           </div>
@@ -75,7 +75,7 @@ export function FraisExpedition() {
               { titre: "Date", valeur: (l) => new Date(l.date).toLocaleDateString("fr-FR") }, { titre: "Vente", valeur: (l) => l.numero }, { titre: "Boutique", valeur: (l) => l.boutique },
               { titre: "Destination", valeur: (l) => l.expeditionLieu || "—" }, { titre: "Livreur", valeur: (l) => l.livreur || "—" },
               { titre: "Estimé", valeur: (l) => fmt(l.estime) }, { titre: "Réel", valeur: (l) => (l.coutReel != null ? fmt(l.coutReel) : "—") },
-              { titre: "Part cliente", valeur: (l) => fmt(l.partCliente) }, { titre: "Net boutique", valeur: (l) => `${fmt(l.coutBoutique)}${l.enCours ? " (est.)" : ""}` },
+              { titre: "Part payée par la cliente", valeur: (l) => fmt(l.partCliente) }, { titre: "Net boutique", valeur: (l) => `${fmt(l.coutBoutique)}${l.enCours ? " (est.)" : ""}` },
               { titre: "Statut", valeur: (l) => libelleStatut[l.statut] || l.statut }]} />
           </div>
         </div>
