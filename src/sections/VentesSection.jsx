@@ -255,11 +255,13 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
   const demanderRemise = async () => {
     if (!remiseValeur || Number(remiseValeur) <= 0) { setError("Indique une valeur de remise valide."); return; }
     if (remiseType === "POURCENTAGE" && Number(remiseValeur) > 100) { setError("Un pourcentage ne peut pas depasser 100."); return; }
+    if (estAdmin && !boutique) { setError("Choisis d'abord la boutique de la vente."); return; }
     setRemiseChargement(true);
     try {
       const clientSel = clients.find((c) => c.id === clientId);
       const demande = await api.remises.create({
         totalVente: total, type: remiseType, valeur: Number(remiseValeur),
+        boutique: estAdmin ? boutique : undefined,
         clientNom: clientSel ? clientSel.nomPrenoms : undefined,
       });
       setDemandeRemise(demande);
@@ -1197,6 +1199,7 @@ function RetoursSection({ ventes, articles, boutique, onDone }) {
     try {
       const demande = await api.remises.create({
         totalVente: difference, type: remiseType, valeur: Number(remiseValeur),
+        boutique: boutique || venteChoisie?.boutique || undefined,
         clientNom: venteChoisie?.client?.nomPrenoms || clientChoisi?.nomPrenoms || undefined,
       });
       setDemandeRemiseEchange(demande);

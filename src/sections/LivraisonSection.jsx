@@ -713,7 +713,7 @@ function ReconciliationModal({ bon, clients, onClose, onCloture, onError }) {
     if (totalArticlesVendus <= 0) { onError("Il n'y a aucun article vendu sur lequel faire une remise."); return; }
     setRemiseChargement(true);
     try {
-      const demande = await api.remises.create({ totalVente: totalArticlesVendus, type: remiseType, valeur: Number(remiseValeur), clientNom: bon.clientNom || undefined });
+      const demande = await api.remises.create({ totalVente: totalArticlesVendus, type: remiseType, valeur: Number(remiseValeur), boutique: bon.boutique || undefined, clientNom: bon.clientNom || undefined });
       setDemandeRemise(demande); setRemiseFormOuvert(false); setRemiseValeur(""); onError("");
     } catch (e) { onError(e.message); } finally { setRemiseChargement(false); }
   };
