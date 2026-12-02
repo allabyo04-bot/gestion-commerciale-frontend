@@ -201,6 +201,7 @@ function Remises({ estAdmin }) {
   const [livreurs, setLivreurs] = useState([]);
   const [ouverte, setOuverte] = useState(null);
   const [nouvelle, setNouvelle] = useState(null);
+  const [aSupprimer, setASupprimer] = useState(null);
   const [error, setError] = useState("");
   const charger = useCallback(async () => { try { setRemises(await api.remisesLivreurs.liste()); } catch (e) { setError(e.message); } }, []);
   useEffect(() => { charger(); api.referentiels.livreurs().then(setLivreurs).catch(() => {}); }, [charger]);
@@ -231,14 +232,18 @@ function Remises({ estAdmin }) {
       {!remises.length && <p className="text-sm py-4" style={{ color: "#6B5D52" }}>Aucune remise enregistrée.</p>}
       <div className="space-y-2">
         {remises.map((r) => (
-          <button key={r.id} type="button" onClick={() => setOuverte(r.id)} className="w-full text-left rounded-xl p-3 flex justify-between items-center flex-wrap gap-2" style={carte}>
+          <div key={r.id} className="flex items-stretch gap-2">
+          <button type="button" onClick={() => setOuverte(r.id)} className="flex-1 text-left rounded-xl p-3 flex justify-between items-center flex-wrap gap-2" style={carte}>
             <span className="text-sm"><strong>{r.livreur?.nom}</strong> · {dateFr(r.jour)} · encaissé {fmt(r.encaisse)} F · frais {fmt(r.fraisValides)} F{r.nbAVerifier > 0 ? ` (+${r.nbAVerifier} à vérifier)` : ""}</span>
             <span className="text-sm flex items-center gap-2">
               {r.statut === "VALIDEE" ? <strong style={{ color: r.solde > 0 ? "#B04A3B" : "#3F6B4A" }}>{r.solde > 0 ? `On lui doit ${fmt(r.solde)} F` : r.solde < 0 ? `Il doit ${fmt(-r.solde)} F` : "Soldée"}</strong> : <Pastille t={["Ouverte", "#8A6A22", "#FBF3E3"]} />}
             </span>
           </button>
+          {estAdmin && r.statut === "OUVERTE" && <button type="button" title="Supprimer cette remise" onClick={() => setASupprimer(r)} className="rounded-xl px-3" style={{ ...carte, color: "#B04A3B" }}><Trash2 size={16} /></button>}
+          </div>
         ))}
       </div>
+      {aSupprimer && <ConfirmModal title="Supprimer cette remise ?" message={`Remise de ${aSupprimer.livreur?.nom} du ${dateFr(aSupprimer.jour)}. Elle et ses bons de frais seront effacés ; les livraisons pourront être comptées dans une autre remise.`} onCancel={() => setASupprimer(null)} onConfirm={async () => { try { await api.remisesLivreurs.supprimer(aSupprimer.id); setASupprimer(null); charger(); } catch (e) { setASupprimer(null); setError(e.message); } }} />}
       {ouverte && <RemiseDetail id={ouverte} estAdmin={estAdmin} onClose={() => { setOuverte(null); charger(); }} />}
     </div>
   );
