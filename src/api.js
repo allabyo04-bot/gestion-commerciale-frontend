@@ -141,6 +141,8 @@ export const api = {
   },
   remisesLivreurs: {
     liste: (params = {}) => request(`/api/remises-livreurs?${new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString()}`),
+    journee: (jour, boutique) => request(`/api/remises-livreurs/journee?jour=${jour}&boutique=${encodeURIComponent(boutique || "")}`),
+    ouvrirJournee: (data) => request("/api/remises-livreurs/journee/ouvrir", { method: "POST", body: data }),
     aPayer: () => request("/api/remises-livreurs/a-payer"),
     comptes: () => request("/api/remises-livreurs/comptes"),
     fraisARembourser: (livreurId) => request(`/api/remises-livreurs/frais-a-rembourser?livreurId=${livreurId || ""}`),

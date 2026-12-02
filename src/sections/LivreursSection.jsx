@@ -162,6 +162,40 @@ function reduirePhoto(fichier, max = 1000, qualite = 0.6) {
 }
 
 // ── Remises de fin de journée ────────────────────────────────────────────────
+// Vue « Journée » : les livreurs qui ont travaillé le jour choisi, avec ce que le logiciel a déjà calculé pour chacun.
+function VueJournee({ estAdmin, onOuvrir, rafraichir }) {
+  const { user } = useAuth();
+  const [jour, setJour] = useState(jourIso(new Date()));
+  const [boutique, setBoutique] = useState(user?.boutique && BOUTIQUES.includes(user.boutique) ? user.boutique : BOUTIQUES[0]);
+  const [d, setD] = useState(null);
+  const [error, setError] = useState("");
+  const charger = useCallback(async () => { try { setD(await api.remisesLivreurs.journee(jour, boutique)); } catch (e) { setError(e.message); } }, [jour, boutique, rafraichir]);
+  useEffect(() => { charger(); }, [charger]);
+  const ouvrir = async (l) => {
+    try { const r = await api.remisesLivreurs.ouvrirJournee({ livreurId: l.livreurId, jour, boutique }); await charger(); onOuvrir(r.id); } catch (e) { setError(e.message); }
+  };
+  const etat = (r) => !r ? ["Pas encore de remise", "#B04A3B"] : r.statut === "OUVERTE" ? ["Remise en cours", "#8A6A22"] : r.solde > 0 ? [`À payer ${fmt(r.solde)} F`, "#B04A3B"] : ["Réglée", "#3F6B4A"];
+  return (
+    <div className="rounded-xl p-4 mb-5" style={carte}>
+      <ErrorBanner error={error} onClose={() => setError("")} />
+      <p className="font-display text-base font-semibold mb-2">Journée : qui a travaillé ?</p>
+      <div className="flex flex-wrap gap-3 mb-3">
+        <Field label="Jour"><input type="date" value={jour} onChange={(e) => setJour(e.target.value)} style={inputStyle} /></Field>
+        <Field label="Boutique"><select value={boutique} onChange={(e) => setBoutique(e.target.value)} disabled={!estAdmin && !!user?.boutique} style={inputStyle}>{BOUTIQUES.map((b) => <option key={b}>{b}</option>)}</select></Field>
+      </div>
+      {d && !d.livreurs.length && <p className="text-sm" style={{ color: "#6B5D52" }}>Aucun livreur n'a de livraison clôturée ni de colis déposé ce jour-là pour cette boutique.</p>}
+      <div className="space-y-2">
+        {d?.livreurs.map((l) => { const [txt, coul] = etat(l.remise); return (
+          <button key={l.livreurId} type="button" onClick={() => ouvrir(l)} className="w-full text-left rounded-lg p-3 flex justify-between items-center flex-wrap gap-2" style={{ background: "#FAF7F2", border: "1px solid #EFE7D9" }}>
+            <span className="text-sm"><strong>{l.nom}</strong> · {l.nbLivraisons} livraison(s) · {l.nbDepots} dépôt(s) · rémunération {fmt(l.remunerationSuggeree)} F · encaissé espèces {fmt(l.encaisseSuggere)} F{l.sansTarif.length ? ` · ⚠ ${l.sansTarif.length} sans tarif` : ""}</span>
+            <span className="text-xs font-medium" style={{ color: coul }}>{txt} →</span>
+          </button>); })}
+      </div>
+      <p className="text-xs mt-3" style={{ color: "#8A7B6F" }}>Un clic ouvre la remise du livreur, déjà remplie. Il reste à vérifier ce qu'il remet en main propre, ajouter ses frais, puis valider.</p>
+    </div>
+  );
+}
+
 function Remises({ estAdmin }) {
   const [remises, setRemises] = useState([]);
   const [livreurs, setLivreurs] = useState([]);
@@ -179,6 +213,7 @@ function Remises({ estAdmin }) {
   return (
     <div>
       <ErrorBanner error={error} onClose={() => setError("")} />
+      <VueJournee estAdmin={estAdmin} onOuvrir={(id) => setOuverte(id)} rafraichir={remises.length} />
       <button type="button" onClick={() => setNouvelle({ livreurId: "", jour: jourIso(new Date()), encaisse: "", verse: "", boutique: BOUTIQUES[0] })} style={bouton()} className="mb-4 inline-flex items-center gap-2"><Plus size={14} /> Nouvelle remise</button>
       {nouvelle && (
         <div className="rounded-xl p-4 mb-4" style={carte}>
