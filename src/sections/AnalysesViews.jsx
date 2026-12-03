@@ -43,7 +43,7 @@ function useAnalyse(appel, f) {
     }, 250);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [f.dateDebut, f.dateFin, f.boutique, f.q, f.marque, valide]);
+  }, [f.dateDebut, f.dateFin, f.boutique, f.q, f.marque, f.pointure, f.inactifDepuisMois, f.consentement, valide]);
   return { d, error, setError, valide };
 }
 const Note = ({ children }) => <p className="text-xs mt-3" style={{ color: "#6B5D52" }}>{children}</p>;
@@ -72,7 +72,8 @@ export function PointuresParMarque() {
           {d.marques.map((m) => (
             <details key={m.marque} className="rounded-xl p-4" style={carte}>
               <summary className="text-sm font-medium cursor-pointer">{m.marque} — détail par pointure</summary>
-              <div className="flex flex-wrap gap-2 mt-3">{m.detail.map((x) => <span key={x.pointure} className="px-2 py-1 rounded-lg text-xs" style={{ background: "#F1E9DC" }}>T{x.pointure} · {x.paires}</span>)}</div>
+              <div className="flex flex-wrap gap-2 mt-3">{m.detail.map((x) => { const bas = x.paires >= 3 && x.stock <= 1; return <span key={x.pointure} className="px-2 py-1 rounded-lg text-xs" style={{ background: bas ? "#F6DCD6" : "#F1E9DC", color: bas ? "#8C2F23" : undefined }}>T{x.pointure} · {x.paires} vendues · stock {x.stock}{bas ? " ⚠" : ""}</span>; })}</div>
+              <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>⚠ = se vend bien (3 paires ou plus) et il reste 1 paire ou moins en stock.</p>
             </details>
           ))}
         </div>
@@ -98,7 +99,9 @@ export function MeilleursMois() {
           </div>
           <div className="rounded-xl p-4" style={carte}>
             <p className="text-sm font-medium mb-2">Mois par mois</p>
-            <Tableau vide="Aucune vente." lignes={d.chrono} colonnes={[{ titre: "Mois", valeur: (m) => moisLisible(m.mois) }, { titre: "Paires", valeur: (m) => m.paires }, { titre: "Ventes (F)", valeur: (m) => fmt(m.ca) }]} />
+            <Tableau vide="Aucune vente." lignes={d.chrono} colonnes={[{ titre: "Mois", valeur: (m) => moisLisible(m.mois) }, { titre: "Paires", valeur: (m) => m.paires }, { titre: "Ventes (F)", valeur: (m) => fmt(m.ca) },
+              { titre: "Même mois, an passé", valeur: (m) => (m.anPasse ? `${m.anPasse.paires} paires · ${fmt(m.anPasse.ca)} F` : "—") },
+              { titre: "Évolution", valeur: (m) => { if (!m.anPasse || !m.anPasse.ca) return "—"; const e = Math.round(((m.ca - m.anPasse.ca) / m.anPasse.ca) * 100); return <span style={{ color: e >= 0 ? "#3F6B4A" : "#B04A3B", fontWeight: 600 }}>{e >= 0 ? "+" : ""}{e} %</span>; } }]} />
           </div>
           <div className="rounded-xl p-4" style={carte}>
             <p className="text-sm font-medium mb-2">Par mois de l'année (toutes années confondues sur la période)</p>
@@ -112,20 +115,25 @@ export function MeilleursMois() {
 
 // G1 (simple) — nombre de clientes par boutique et habitudes d'achat.
 export function HabitudesClientes() {
-  const [f, setF] = useState({ dateDebut: "", dateFin: "", boutique: "", q: "", marque: "" });
+  const [f, setF] = useState({ dateDebut: "", dateFin: "", boutique: "", q: "", marque: "", pointure: "", inactifDepuisMois: "", consentement: "" });
   const { d, error, setError, valide } = useAnalyse(api.analyses.habitudesClientes, f);
   const [marques, setMarques] = useState([]);
+  const [pointures, setPointures] = useState([]);
+  useEffect(() => { if (d?.pointuresDispo && !f.pointure) setPointures(d.pointuresDispo); }, [d, f.pointure]);
+  const cible = Boolean(f.marque || f.pointure);
+  const filtree = cible || f.consentement || f.inactifDepuisMois;
+  const libelleCible = [f.marque, f.pointure && `T${f.pointure}`].filter(Boolean).join(" · ");
   const [export_, setExport] = useState(false);
   const exporter = async () => {
     setExport(true);
     try {
       const r = await api.analyses.habitudesClientes({ ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), tout: "1" });
-      const lignes = [["Cliente", "Téléphone", "Total paires", f.marque ? `Paires ${f.marque}` : "", "Marques préférées", "Pointures", "Boutique"]];
-      r.clientes.forEach((c) => lignes.push([c.nomPrenoms, c.telephone || "", c.paires, f.marque ? c.pairesMarque : "", c.marques.map((m) => `${m.nom} (${m.paires})`).join(", "), c.pointures.map((p) => `T${p.nom}`).join(", "), c.boutiques.join(", ")]));
+      const lignes = [["Cliente", "Téléphone", "Consentement WhatsApp", "Dernier achat", "Total paires", cible ? `Paires ${libelleCible}` : "", "Marques préférées", "Pointures", "Boutique"]];
+      r.clientes.forEach((c) => lignes.push([c.nomPrenoms, c.telephone || "", c.consentement ? "OUI" : "non", c.dernierAchat ? new Date(c.dernierAchat).toLocaleDateString("fr-FR") : "", c.paires, cible ? c.pairesMarque : "", c.marques.map((m) => `${m.nom} (${m.paires})`).join(", "), c.pointures.map((p) => `T${p.nom}`).join(", "), c.boutiques.join(", ")]));
       const csv = lignes.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
-      a.download = `clientes${f.marque ? "_" + f.marque.replace(/[^A-Za-z0-9]+/g, "-") : ""}_${aujourdhui()}.csv`;
+      a.download = `clientes${libelleCible ? "_" + libelleCible.replace(/[^A-Za-z0-9]+/g, "-") : ""}_${aujourdhui()}.csv`;
       a.click();
     } catch (e) { setError(e.message); }
     setExport(false);
@@ -134,13 +142,26 @@ export function HabitudesClientes() {
   return (
     <div>
       <Filtres f={f} set={setF} avecRecherche />
-      <div className="flex items-center gap-2 mb-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2 mb-3 text-sm">
         <span>Marque :</span>
         <select value={f.marque} onChange={(e) => setF({ ...f, marque: e.target.value })} style={selectStyle}>
           <option value="">Toutes les marques</option>
           {marques.map((m) => <option key={m} value={m}>{m}</option>)}
         </select>
+        <span className="ml-2">Pointure :</span>
+        <select value={f.pointure} onChange={(e) => setF({ ...f, pointure: e.target.value })} style={selectStyle}>
+          <option value="">Toutes</option>
+          {pointures.map((p) => <option key={p} value={p}>T{p}</option>)}
+        </select>
         <button onClick={exporter} disabled={export_ || !d} className="ml-auto px-3 py-1.5 rounded-lg text-sm font-medium" style={{ border: "1px solid #DDD3C4", color: "#8C3B2E", opacity: export_ ? 0.6 : 1 }}>{export_ ? "Préparation…" : "Exporter la liste (Excel)"}</button>
+      </div>
+      <div className="flex flex-wrap items-center gap-4 mb-3 text-sm">
+        <label className="flex items-center gap-2">Sans achat depuis
+          <select value={f.inactifDepuisMois} onChange={(e) => setF({ ...f, inactifDepuisMois: e.target.value })} style={selectStyle}>
+            <option value="">—</option>{[2, 3, 4, 6, 9, 12].map((n) => <option key={n} value={n}>{n} mois</option>)}
+          </select>
+        </label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={f.consentement === "1"} onChange={(e) => setF({ ...f, consentement: e.target.checked ? "1" : "" })} /> Seulement celles qui ont consenti à WhatsApp</label>
       </div>
       {!valide && <p className="text-xs mb-3" style={{ color: "#B04A3B" }}>Choisis deux dates, la première avant la seconde.</p>}
       <ErrorBanner error={error} onClose={() => setError("")} />
@@ -148,14 +169,16 @@ export function HabitudesClientes() {
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-3"><Chiffre titre="Clientes ayant acheté" valeur={d.nbClientes} />{Object.entries(d.parBoutique).map(([b, n]) => <Chiffre key={b} titre={b} valeur={n} />)}</div>
           <div className="rounded-xl p-4" style={carte}>
-            {f.marque && <div className="rounded-lg px-4 py-3 mb-3 text-sm" style={{ background: "#F7EEE6", border: "1px solid #EAD9CB" }}><strong>{f.marque}</strong> : {fmt(d.nbFiltrees)} cliente{d.nbFiltrees > 1 ? "s" : ""}, {fmt(d.pairesMarqueTotal || 0)} paire{d.pairesMarqueTotal > 1 ? "s" : ""}</div>}
+            {filtree && <div className="rounded-lg px-4 py-3 mb-3 text-sm" style={{ background: "#F7EEE6", border: "1px solid #EAD9CB" }}>{libelleCible && <><strong>{libelleCible}</strong> : </>}{fmt(d.nbFiltrees)} cliente{d.nbFiltrees > 1 ? "s" : ""}{cible ? `, ${fmt(d.pairesMarqueTotal || 0)} paire${d.pairesMarqueTotal > 1 ? "s" : ""}` : ""}</div>}
             <Tableau vide="Aucune cliente identifiée sur cette période." lignes={d.clientes} colonnes={[
               { titre: "Cliente", valeur: (c) => c.nomPrenoms }, { titre: "Total paires", valeur: (c) => c.paires },
-              ...(f.marque ? [{ titre: "Paires de la marque", valeur: (c) => c.pairesMarque, fond: true }] : []),
+              ...(cible ? [{ titre: f.marque && f.pointure ? "Paires ciblées" : f.marque ? "Paires de la marque" : "Paires de cette pointure", valeur: (c) => c.pairesMarque, fond: true }] : []),
               { titre: "Marques préférées", valeur: (c) => c.marques.map((m) => `${m.nom} (${m.paires})`).join(", ") },
-              { titre: "Pointures", large: 150, valeur: (c) => c.pointures.map((p) => `T${p.nom}`).join(", ") }, { titre: "Boutique", valeur: (c) => c.boutiques.join(", ") }]} />
+              { titre: "Pointures", large: 150, valeur: (c) => c.pointures.map((p) => `T${p.nom}`).join(", ") }, { titre: "Boutique", valeur: (c) => c.boutiques.join(", ") },
+              { titre: "Dernier achat", valeur: (c) => (c.dernierAchat ? new Date(c.dernierAchat).toLocaleDateString("fr-FR") : "—") },
+              { titre: "WhatsApp", valeur: (c) => (c.consentement ? "✓" : "—") }]} />
             
-            <Note>Les 200 clientes qui ont le plus acheté{f.marque ? ` cette marque` : ""}. Le détail par modèle, couleur ou talon viendra avec la fiche article enrichie.</Note>
+            <Note>Les 200 clientes qui ont le plus acheté{cible ? " (selon le ciblage)" : ""}. L'export contient toute la liste. Le détail par modèle, couleur ou talon viendra avec la fiche article enrichie.</Note>
           </div>
         </div>
       )}

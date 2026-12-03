@@ -727,6 +727,15 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
                     <td className="text-right px-4 py-2 whitespace-nowrap">{formatFCFA(v.montant)}</td>
                   </tr>
                 ))}
+                {donnees.sansVendeur?.nombre > 0 && (
+                  <tr style={{ borderTop: `2px solid ${COULEUR.bordure}`, color: COULEUR.texteDoux, fontStyle: "italic" }}>
+                    <td className="px-4 py-2">—</td>
+                    <td className="px-4 py-2" colSpan={2}>Sans vendeur (expéditions, hors classement)</td>
+                    <td className="text-right px-4 py-2">{donnees.sansVendeur.nombre}</td>
+                    <td className="text-right px-4 py-2 whitespace-nowrap">{formatFCFA(donnees.sansVendeur.panierMoyen)}</td>
+                    <td className="text-right px-4 py-2 whitespace-nowrap">{formatFCFA(donnees.sansVendeur.montant)}</td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
