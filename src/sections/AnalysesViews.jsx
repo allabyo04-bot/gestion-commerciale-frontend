@@ -132,12 +132,13 @@ export function HabitudesClientes() {
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-3"><Chiffre titre="Clientes ayant acheté" valeur={d.nbClientes} />{Object.entries(d.parBoutique).map(([b, n]) => <Chiffre key={b} titre={b} valeur={n} />)}</div>
           <div className="rounded-xl p-4" style={carte}>
+            {f.marque && <div className="rounded-lg px-4 py-3 mb-3 text-sm" style={{ background: "#F7EEE6", border: "1px solid #EAD9CB" }}><strong>{f.marque}</strong> : {fmt(d.nbFiltrees)} cliente{d.nbFiltrees > 1 ? "s" : ""}, {fmt(d.pairesMarqueTotal || 0)} paire{d.pairesMarqueTotal > 1 ? "s" : ""}</div>}
             <Tableau vide="Aucune cliente identifiée sur cette période." lignes={d.clientes} colonnes={[
               { titre: "Cliente", valeur: (c) => c.nomPrenoms }, { titre: "Total paires", valeur: (c) => c.paires },
               ...(f.marque ? [{ titre: "Paires de la marque", valeur: (c) => c.pairesMarque, fond: true }] : []),
               { titre: "Marques préférées", valeur: (c) => c.marques.map((m) => `${m.nom} (${m.paires})`).join(", ") },
               { titre: "Pointures", large: 150, valeur: (c) => c.pointures.map((p) => `T${p.nom}`).join(", ") }, { titre: "Boutique", valeur: (c) => c.boutiques.join(", ") }]} />
-            {f.marque && <div className="rounded-lg px-4 py-3 mb-3 text-sm" style={{ background: "#F7EEE6", border: "1px solid #EAD9CB" }}><strong>{f.marque}</strong> : {fmt(d.nbFiltrees)} cliente{d.nbFiltrees > 1 ? "s" : ""}, {fmt(d.pairesMarqueTotal || 0)} paire{d.pairesMarqueTotal > 1 ? "s" : ""}</div>}
+            
             <Note>Les 200 clientes qui ont le plus acheté{f.marque ? ` cette marque` : ""}. Le détail par modèle, couleur ou talon viendra avec la fiche article enrichie.</Note>
           </div>
         </div>
