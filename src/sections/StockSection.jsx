@@ -2291,8 +2291,12 @@ function ArticlesEnVeille({ onChanged }) {
   const [erreur, setErreur] = useState("");
   const [confirmer, setConfirmer] = useState(false);
   const [info, setInfo] = useState("");
+  const [zero, setZero] = useState(null); // { code } quand la fenêtre de remise à zéro est ouverte
   const charger = useCallback(() => { api.articles.enVeille().then(setData).catch((e) => setErreur(e.message)); }, []);
   useEffect(() => { charger(); }, [charger]);
+  const remettreAZero = async () => {
+    try { const r = await api.articles.remettreAZeroVeille(zero.code); setZero(null); setInfo(`Stock remis à zéro : ${fmt(r.paires)} paire(s) sur ${fmt(r.lignes)} ligne(s).`); charger(); onChanged(); } catch (e) { setZero((z) => ({ ...z, erreur: e.message })); }
+  };
   const reactiver = async () => {
     setConfirmer(false);
     try { const r = await api.articles.reactiverAvecStock(); setInfo(`${r.reactives} article(s) remis en vente.`); charger(); onChanged(); } catch (e) { setErreur(e.message); }
@@ -2307,8 +2311,24 @@ function ArticlesEnVeille({ onChanged }) {
         <p className="text-sm"><strong>{fmt(total)}</strong> paires concernées · Angré {fmt(data.paires.angre)} · Koumassi {fmt(data.paires.koumassi)}</p>
         <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>Un article en veille n'est pas proposé en caisse. S'il a du stock, ces paires peuvent expliquer un écart entre le stock de la base et le comptage physique.</p>
         {data.nbAvecStock > 0 && <button onClick={() => setConfirmer(true)} className="mt-3 px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>Remettre en vente les {fmt(data.nbAvecStock)} articles qui ont du stock</button>}
+        {data.nbAvecStock > 0 && <button onClick={() => setZero({ code: "" })} className="mt-3 ml-0 sm:ml-2 px-4 py-2 rounded-lg text-sm font-medium" style={{ border: "1px solid #E3C4BD", color: "#B04A3B" }}>Ce stock n'existe plus : le remettre à zéro</button>}
         {info && <p className="text-xs mt-2" style={{ color: "#3F6B4A" }}>{info}</p>}
       </div>
+      {zero && (
+        <div className="fixed inset-0 flex items-center justify-center p-4 z-20" style={{ background: "rgba(43,35,32,0.45)" }}>
+          <div className="rounded-xl p-6 max-w-md w-full" style={{ background: "#FFFDF9" }}>
+            <p className="font-display text-lg font-semibold mb-2">Remettre ce stock à zéro ?</p>
+            <p className="text-sm mb-3" style={{ color: "#6B5D52" }}>Les <strong>{fmt(total)}</strong> paires des articles en veille ({fmt(data.nbAvecStock)} articles) passeront à 0 dans les deux boutiques. Chaque ligne est notée dans l'historique des mouvements comme une correction. <strong>Cette action ne se défait pas d'un clic.</strong></p>
+            <label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Code de confirmation</label>
+            <input type="password" autoComplete="off" value={zero.code} onChange={(e) => setZero({ ...zero, code: e.target.value, erreur: "" })} style={selectStyle} />
+            {zero.erreur && <p className="text-xs mt-2" style={{ color: "#B04A3B" }}>{zero.erreur}</p>}
+            <div className="flex gap-2 mt-4">
+              <button onClick={remettreAZero} disabled={!zero.code} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "#B04A3B", color: "#FBF3EC", opacity: zero.code ? 1 : 0.5 }}>Remettre à zéro</button>
+              <button onClick={() => setZero(null)} className="px-4 py-2 rounded-lg text-sm" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Annuler</button>
+            </div>
+          </div>
+        </div>
+      )}
       {data.lignes.length > 0 && (
         <div className="rounded-2xl overflow-x-auto" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
           <table className="w-full text-sm" style={{ minWidth: 560 }}>

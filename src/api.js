@@ -327,6 +327,7 @@ ajouterStock: (id, boutique, pointure, quantite) =>
     ecarts: (statut = "OUVERT") => request(`/api/articles/ecarts?statut=${statut}`),
     traiterEcarts: (data) => request("/api/articles/ecarts/traiter", { method: "PUT", body: data }),
     rattacherCollection: (data) => request("/api/articles/collection-masse", { method: "PUT", body: data }),
+    remettreAZeroVeille: (codeConfirmation) => request("/api/articles/remettre-a-zero-veille", { method: "PUT", body: { codeConfirmation } }),
     reactiverAvecStock: () => request("/api/articles/reactiver-avec-stock", { method: "PUT" }),
   },
   inventaire: {
