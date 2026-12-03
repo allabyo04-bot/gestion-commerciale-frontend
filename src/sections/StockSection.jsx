@@ -2223,6 +2223,7 @@ function StockParCollection() {
   const [data, setData] = useState(null);
   const [erreur, setErreur] = useState("");
   const [ouvertes, setOuvertes] = useState({});
+  const [vue, setVue] = useState("actifs"); // actifs | veille | tous
   const charger = useCallback(() => { api.articles.stockParCollection().then(setData).catch((e) => setErreur(e.message)); }, []);
   useEffect(() => { charger(); }, [charger]);
   // Donne un nom au stock déjà en place (ex. « Collection octobre 2026 ») avant l'arrivée d'une nouvelle collection.
@@ -2234,27 +2235,43 @@ function StockParCollection() {
   if (erreur) return <p className="text-sm" style={{ color: "#B04A3B" }}>{erreur}</p>;
   if (!data) return <p className="text-sm" style={{ color: "#6B5D52" }}>Chargement…</p>;
   const carte = { background: "#FFFFFF", border: "1px solid #EAE1D2" };
+  // Chiffres selon la vue choisie : articles actifs, articles en veille, ou tous.
+  const vals = (o) => {
+    const va = o.veilleAngre || 0, vk = o.veilleKoumassi || 0;
+    const angre = vue === "veille" ? va : vue === "actifs" ? o.angre - va : o.angre;
+    const koumassi = vue === "veille" ? vk : vue === "actifs" ? o.koumassi - vk : o.koumassi;
+    return { angre, koumassi, paires: angre + koumassi };
+  };
+  const collections = data.collections.map((c) => ({ ...c, v: vals(c), marques: c.marques.map((m) => ({ ...m, v: vals(m) })).filter((m) => m.v.paires > 0 || vue === "tous") })).filter((c) => c.v.paires > 0 || vue === "tous");
+  const tot = collections.reduce((t, c) => ({ angre: t.angre + c.v.angre, koumassi: t.koumassi + c.v.koumassi }), { angre: 0, koumassi: 0 });
+  const veilleTotal = data.collections.reduce((t, c) => t + (c.veilleAngre || 0) + (c.veilleKoumassi || 0), 0);
   return (
     <div>
+      <div className="flex flex-wrap items-center gap-2 mb-3 no-print">
+        {[["actifs", "Articles actifs"], ["veille", "Articles en veille"], ["tous", "Tous"]].map(([id, lib]) => (
+          <button key={id} type="button" onClick={() => setVue(id)} className="px-3 py-1.5 rounded-full text-sm font-medium"
+            style={vue === id ? { background: "#8C3B2E", color: "#FBF3EC" } : { border: "1px solid #DDD3C4", color: "#6B5D52" }}>{lib}</button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <p className="text-sm"><strong>{fmt(data.total)}</strong> paires en stock{BV.includes("Angré") && <> · Angré <strong>{fmt(data.angre)}</strong></>}{BV.includes("Koumassi") && <> · Koumassi <strong>{fmt(data.koumassi)}</strong></>}</p>
+        <p className="text-sm"><strong>{fmt(tot.angre + tot.koumassi)}</strong> paires {vue === "veille" ? "en veille" : vue === "actifs" ? "en stock (articles actifs)" : "en stock (actifs et en veille)"}{BV.includes("Angré") && <> · Angré <strong>{fmt(tot.angre)}</strong></>}{BV.includes("Koumassi") && <> · Koumassi <strong>{fmt(tot.koumassi)}</strong></>}</p>
         <button onClick={() => window.print()} className="px-3 py-1.5 rounded-lg text-xs font-medium no-print" style={{ border: "1px solid #DDD3C4" }}>Imprimer</button>
       </div>
-      {data.enVeille > 0 && <p className="text-xs mb-4 px-3 py-2 rounded-lg" style={{ background: "#FDF3E3", color: "#A8823D" }}>{fmt(data.enVeille)} paires sont dans des articles en veille (comptées ci-dessous).</p>}
-      {data.collections.length === 0 && <p className="text-sm" style={{ color: "#6B5D52" }}>Aucun stock enregistré.</p>}
+      {veilleTotal > 0 && vue !== "tous" && <p className="text-xs mb-4 px-3 py-2 rounded-lg" style={{ background: "#FDF3E3", color: "#A8823D" }}>{vue === "actifs" ? `${fmt(veilleTotal)} paires sont dans des articles en veille (non comptées ici ; choisis « Articles en veille » pour les voir).` : "Ces paires sont dans des articles en veille : elles ne sont pas vendables en caisse."}</p>}
+      {collections.length === 0 && <p className="text-sm" style={{ color: "#6B5D52" }}>Aucun stock enregistré.</p>}
       <div className="space-y-3">
-        {data.collections.map((c) => (
+        {collections.map((c) => (
           <div key={c.nom} className="rounded-2xl" style={carte}>
             <button onClick={() => setOuvertes((o) => ({ ...o, [c.nom]: !o[c.nom] }))} className="w-full text-left px-4 py-3 flex flex-wrap items-center justify-between gap-3">
               <span className="font-medium">{c.nom} <span className="text-xs font-normal" style={{ color: "#6B5D52" }}>· {c.marques.length} marque{c.marques.length > 1 ? "s" : ""}</span></span>
-              <span className="text-sm"><strong>{fmt(c.paires)}</strong> paires <span className="text-xs" style={{ color: "#6B5D52" }}>({BV.map((b) => `${b} ${fmt(b === "Angré" ? c.angre : c.koumassi)}`).join(" · ")})</span></span>
+              <span className="text-sm"><strong>{fmt(c.v.paires)}</strong> paires <span className="text-xs" style={{ color: "#6B5D52" }}>({BV.map((b) => `${b} ${fmt(b === "Angré" ? c.v.angre : c.v.koumassi)}`).join(" · ")})</span></span>
             </button>
             {(ouvertes[c.nom] || false) && (
               <div className="px-4 pb-4 overflow-x-auto" style={{ borderTop: "1px solid #EFE7D9" }}>
                 <table className="w-full text-sm mt-2" style={{ minWidth: 420 }}>
                   <thead><tr className="text-left text-xs" style={{ color: "#6B5D52" }}><th className="py-1">Marque</th><th className="py-1 text-right">Modèles</th>{BV.map((b) => <th key={b} className="py-1 text-right">{b}</th>)}<th className="py-1 text-right">Total</th></tr></thead>
                   <tbody>{c.marques.map((m) => (
-                    <tr key={m.nom} style={{ borderTop: "1px solid #F4EEE3" }}><td className="py-1">{m.nom}{estAdmin && c.nom === "Sans collection" && <button onClick={() => rattacher(m)} className="ml-2 text-xs underline" style={{ color: "#8C3B2E" }}>Nommer la collection</button>}</td><td className="py-1 text-right">{fmt(m.modeles)}</td>{BV.map((b) => <td key={b} className="py-1 text-right">{fmt(b === "Angré" ? m.angre : m.koumassi)}</td>)}<td className="py-1 text-right font-medium">{fmt(m.paires)}</td></tr>
+                    <tr key={m.nom} style={{ borderTop: "1px solid #F4EEE3" }}><td className="py-1">{m.nom}{estAdmin && c.nom === "Sans collection" && <button onClick={() => rattacher(m)} className="ml-2 text-xs underline" style={{ color: "#8C3B2E" }}>Nommer la collection</button>}</td><td className="py-1 text-right">{fmt(m.modeles)}</td>{BV.map((b) => <td key={b} className="py-1 text-right">{fmt(b === "Angré" ? m.v.angre : m.v.koumassi)}</td>)}<td className="py-1 text-right font-medium">{fmt(m.v.paires)}</td></tr>
                   ))}</tbody>
                 </table>
                 {estAdmin && c.nom === "Sans collection" && <button onClick={() => rattacher(null)} className="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>Nommer la collection de tous ces articles</button>}
