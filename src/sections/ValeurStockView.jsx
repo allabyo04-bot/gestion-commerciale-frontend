@@ -14,6 +14,7 @@ export function ValeurStock() {
   const [dateFin, setDateFin] = useState(jourIso(new Date()));
   const [boutique, setBoutique] = useState("");
   const [surAchat, setSurAchat] = useState(false);
+  const [inclureVeille, setInclureVeille] = useState(false);
   const [regrouper, setRegrouper] = useState("article"); // article | marque | collection
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
@@ -21,8 +22,8 @@ export function ValeurStock() {
   useEffect(() => {
     if (!valide) return;
     setError("");
-    api.valeurStock({ dateDebut, dateFin, boutique }).then(setD).catch((e) => setError(e.message));
-  }, [dateDebut, dateFin, boutique, valide]);
+    api.valeurStock({ dateDebut, dateFin, boutique, inclureVeille: inclureVeille ? "1" : "" }).then(setD).catch((e) => setError(e.message));
+  }, [dateDebut, dateFin, boutique, valide, inclureVeille]);
   const taux = (o) => (surAchat ? o.tauxMarge : o.tauxMarque);
   const libelleTaux = surAchat ? "Taux de marge (sur prix d'achat)" : "Taux de marque (sur prix de vente)";
   return (
@@ -32,6 +33,7 @@ export function ValeurStock() {
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>au</label><input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} style={selectStyle} /></div>
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Boutique</label>
           <select value={boutique} onChange={(e) => setBoutique(e.target.value)} style={selectStyle}><option value="">Les deux</option>{BOUTIQUES.map((b) => <option key={b}>{b}</option>)}</select></div>
+        <label className="flex items-center gap-2 text-sm" style={{ color: "#6B5D52" }}><input type="checkbox" checked={inclureVeille} onChange={(e) => setInclureVeille(e.target.checked)} /> Inclure les articles en veille</label>
         <button type="button" onClick={() => setSurAchat(!surAchat)} className="px-3 py-2 rounded-lg text-sm" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>{surAchat ? "Afficher le taux de marque" : "Afficher le taux de marge (sur prix d'achat)"}</button>
       </div>
       <ErrorBanner error={error} onClose={() => setError("")} />
@@ -39,6 +41,7 @@ export function ValeurStock() {
         <div className="space-y-5">
           <div>
             <p className="text-sm font-medium mb-2">Stock actuel ({d.stock.paires} article{d.stock.paires > 1 ? "s" : ""} en stock)</p>
+            {d.stock.veille?.paires > 0 && <p className="text-xs mb-2" style={{ color: "#8A6A22" }}>{d.stock.inclureVeille ? "Compte " : "Ne compte pas "}{d.stock.veille.paires} paire(s) d'articles en veille, soit {fmt(d.stock.veille.valeurVente)} F au prix de vente{d.stock.inclureVeille ? "." : " (coche « Inclure les articles en veille » pour les ajouter)."}</p>}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[["Valeur au prix d'achat", `${fmt(d.stock.valeurAchat)} F`], ["Valeur au prix de vente", `${fmt(d.stock.valeurVente)} F`], ["Écart (marge potentielle)", `${fmt(d.stock.ecart)} F`], [libelleTaux, pct(taux(d.stock))]].map(([t, v]) => (
                 <div key={t} className="rounded-xl p-4" style={carte}><p className="text-xs mb-1" style={{ color: "#6B5D52" }}>{t}</p><p className="font-display text-xl font-semibold">{v}</p></div>
@@ -66,7 +69,7 @@ export function ValeurStock() {
             {regrouper !== "article" && (() => {
               const groupes = new Map();
               for (const a of d.articles) {
-                const cle = (regrouper === "marque" ? a.marque : a.collection) || "Non renseignée";
+                const cle = (regrouper === "marque" ? a.marque : a.collection) || (regrouper === "marque" ? "Non renseignée" : "Sans collection");
                 const g = groupes.get(cle) || { nom: cle, quantite: 0, vente: 0, achat: 0, venteAvecAchat: 0, sansAchat: 0 };
                 g.quantite += a.quantite; g.vente += a.valeurVente || 0;
                 if (a.prixAchat != null) { g.achat += a.valeurAchat || 0; g.venteAvecAchat += a.valeurVente || 0; } else g.sansAchat += a.quantite;
