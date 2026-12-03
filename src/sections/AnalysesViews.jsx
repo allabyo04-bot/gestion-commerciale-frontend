@@ -43,7 +43,7 @@ function useAnalyse(appel, f) {
     }, 250);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [f.dateDebut, f.dateFin, f.boutique, f.q, valide]);
+  }, [f.dateDebut, f.dateFin, f.boutique, f.q, f.marque, valide]);
   return { d, error, setError, valide };
 }
 const Note = ({ children }) => <p className="text-xs mt-3" style={{ color: "#6B5D52" }}>{children}</p>;
