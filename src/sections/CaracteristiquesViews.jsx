@@ -179,6 +179,7 @@ export function GestionCaracteristiques({ carac, onError }) {
               {d.valeurs.map((v) => (
                 <span key={v.id} className="text-xs px-2.5 py-1 rounded-full flex items-center gap-1.5" style={{ background: v.actif ? "#F1E9DC" : "#EEE8DE", color: v.actif ? "#2B2320" : "#A89B8C", textDecoration: v.actif ? "none" : "line-through" }}>
                   {v.valeur}{v.nbArticles > 0 && <span style={{ color: "#6B5D52" }}>({v.nbArticles})</span>}
+                  <button title="Renommer (tous les articles concernés suivent)" onClick={() => { const n = window.prompt(`Nouveau nom pour « ${v.valeur} » :`, v.valeur); if (n && n.trim() && n.trim() !== v.valeur) agir(() => api.caracteristiques.modifierValeur(v.id, { valeur: n.trim() })); }}>✎</button>
                   <button title={v.actif ? "Masquer" : "Réactiver"} onClick={() => agir(() => api.caracteristiques.modifierValeur(v.id, { actif: !v.actif }))}>{v.actif ? "◐" : "↺"}</button>
                   {v.nbArticles === 0 && <button title="Supprimer" style={{ color: "#B04A3B" }} onClick={() => agir(() => api.caracteristiques.supprimerValeur(v.id))}>✕</button>}
                 </span>
