@@ -24,10 +24,10 @@ function todayISO() {
 
 // Menu réorganisé (derrière l'interrupteur lot1) : les états sont rangés par thème au lieu d'une longue liste.
 const GROUPES_ETATS = [
-  ["Ventes", ["date", "mode", "type", "vendeur", "recap"]],
-  ["Livraisons et expéditions", ["livraisons", "stats-lieux", "exp-ci", "exp-hci", "frais-exp", "paiements-livreurs"]],
-  ["Clientes et fidélité", ["clients", "nouvelles-cl", "fiches-inc", "bonus-etat", "remercier", "relancer", "habitudes"]],
-  ["Stock et analyses", ["paires", "pointures-marque", "meilleurs-mois", "valeur-stock"]],
+  ["Ventes", ["date", "mode", "type", "vendeur", "recap", "meilleurs-mois"]],
+  ["Livraisons", ["livraisons", "stats-lieux", "exp-ci", "exp-hci", "frais-exp", "paiements-livreurs"]],
+  ["Clientes", ["clients", "nouvelles-cl", "remercier", "relancer", "bonus-etat", "fiches-inc", "habitudes"]],
+  ["Stock", ["paires", "pointures-marque", "valeur-stock"]],
   ["Contrôle", ["audit", "suivi-recus-wa"]],
 ];
 function regrouper(sousOnglets) {
@@ -233,13 +233,13 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
     { id: "mode", label: "Par mode de paiement", icon: CreditCard },
     { id: "type", label: "Par type", icon: Store },
     { id: "vendeur", label: "Meilleur vendeur", icon: Award },
-    { id: "clients", label: "Meilleures clientes", icon: Heart },
+    { id: "clients", label: "Meilleures", icon: Heart },
     ...(estAdmin ? [{ id: "recap", label: "Récap boutiques", icon: Store }] : []),
     ...(estAdmin ? [{ id: "audit", label: "Audit remises", icon: ShieldAlert }] : []),
     ...(LIVRAISON_ACTIF ? [{ id: "livraisons", label: "Livraisons", icon: Truck }] : []),
     // Lot 1 (B5) : états des livraisons et des expéditions, déplacés depuis Administration
-    ...(estAdmin && lot1 ? [{ id: "stats-lieux", label: "Livraisons et expéditions", icon: Truck }, { id: "exp-ci", label: "Expéditions Côte d'Ivoire", icon: Truck }, { id: "exp-hci", label: "Expéditions hors Côte d'Ivoire", icon: Truck }, { id: "frais-exp", label: "Frais d'expédition", icon: Truck }] : []),
-    ...(estAdmin && lot10 ? [{ id: "paiements-livreurs", label: "Paiements aux livreurs", icon: Truck }] : []),
+    ...(estAdmin && lot1 ? [{ id: "stats-lieux", label: "Par lieu", icon: Truck }, { id: "exp-ci", label: "Expéditions Côte d'Ivoire", icon: Truck }, { id: "exp-hci", label: "Expéditions hors Côte d'Ivoire", icon: Truck }, { id: "frais-exp", label: "Frais d'expédition", icon: Truck }] : []),
+    ...(estAdmin && lot10 ? [{ id: "paiements-livreurs", label: "Paiements livreurs", icon: Truck }] : []),
     ...(estAdmin && fonctions.recuWhatsapp ? [{ id: "suivi-recus-wa", label: "Suivi des reçus WhatsApp", icon: BellRing }] : []),
     // Lot 7 (I1) : valeur du stock au prix d'achat et de vente, marge
     ...(estAdmin && user?.accesFinances !== false && lot7 ? [{ id: "valeur-stock", label: "Valeur du stock et marge", icon: Store }] : []),
@@ -250,17 +250,44 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
     // Suivi des clientes — caché tant que SUIVI_CLIENTES_ACTIF est à false, réservé à l'administratrice
     ...(estAdmin && SUIVI_CLIENTES_ACTIF ? [
       { id: "paires", label: "Paires par marque", icon: Footprints },
-      { id: "remercier", label: "Clientes à remercier", icon: Heart },
-      { id: "relancer", label: "Clientes à relancer", icon: BellRing },
+      { id: "remercier", label: "À remercier", icon: Heart },
+      { id: "relancer", label: "À relancer", icon: BellRing },
     ] : []),
   ];
   const ongletSuivi = estAdmin && SUIVI_CLIENTES_ACTIF && ["paires", "remercier", "relancer"].includes(sousOnglet);
 
   return (
     <div>
-      <div className="flex gap-6 items-start">
-        <div className="flex flex-col gap-2 no-print shrink-0" style={{ width: "200px" }}>
-          {(lot1 ? regrouper(SOUS_ONGLETS) : [{ titre: null, items: SOUS_ONGLETS }]).map(({ titre, items }) => (
+      <div className={lot1 ? "flex flex-col gap-4" : "flex gap-6 items-start"}>
+        {lot1 && (() => {
+          // Menu à deux niveaux : 5 onglets thématiques en haut, et en dessous les états de l'onglet choisi.
+          const groupes = regrouper(SOUS_ONGLETS);
+          const actif = groupes.find((g) => g.items.some((i) => i.id === sousOnglet)) || groupes[0];
+          return (
+            <div className="no-print">
+              <div className="flex gap-1 flex-wrap" style={{ borderBottom: `2px solid ${COULEUR.bordure}` }}>
+                {groupes.map((g) => (
+                  <button key={g.titre} type="button" onClick={() => setSousOnglet(g.items[0].id)}
+                    className="px-4 py-2 text-sm font-semibold rounded-t-lg"
+                    style={actif === g ? { background: COULEUR.texte, color: "#FBF3EC" } : { color: COULEUR.texteDoux }}>
+                    {g.titre}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2 flex-wrap mt-3">
+                {actif?.items.map(({ id, label, icon: Icon }) => (
+                  <button key={id} type="button" onClick={() => setSousOnglet(id)}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium"
+                    style={sousOnglet === id ? { background: COULEUR.accent, color: "#FBF3EC" } : { background: COULEUR.carte, color: COULEUR.texteDoux, border: `1px solid ${COULEUR.bordure}` }}>
+                    <Icon size={14} /> {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+        {!lot1 && <div className="flex flex-col gap-2 no-print shrink-0" style={{ width: "200px" }}>
+          {[{ titre: null, items: SOUS_ONGLETS }].map(({ titre, items }) => (
             <div key={titre || "tous"} className="flex flex-col gap-2">
               {titre && <p className="text-[10px] tracking-[0.12em] uppercase font-mono mt-3 mb-0.5 px-1" style={{ color: COULEUR.accent }}>{titre}</p>}
               {items.map(({ id, label, icon: Icon }) => (
@@ -272,7 +299,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
               ))}
             </div>
           ))}
-        </div>
+        </div>}
 
         <div className="flex-1 min-w-0">
       {ongletSuivi || (lot1 && ["stats-lieux", "exp-ci", "exp-hci", "frais-exp"].includes(sousOnglet)) || (lot7 && sousOnglet === "valeur-stock") || (fonctions.recuWhatsapp && sousOnglet === "suivi-recus-wa") || (lot10 && sousOnglet === "paiements-livreurs") || (lot2 && ["fiches-inc", "bonus-etat", "nouvelles-cl"].includes(sousOnglet)) || (lot3 && ONGLETS_LOT3.includes(sousOnglet)) ? (
