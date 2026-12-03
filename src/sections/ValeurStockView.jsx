@@ -14,6 +14,7 @@ export function ValeurStock() {
   const [dateFin, setDateFin] = useState(jourIso(new Date()));
   const [boutique, setBoutique] = useState("");
   const [surAchat, setSurAchat] = useState(false);
+  const [regrouper, setRegrouper] = useState("article"); // article | marque | collection
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
   const valide = dateDebut && dateFin && dateDebut <= dateFin;
@@ -55,8 +56,36 @@ export function ValeurStock() {
             {d.ventesPeriode.caSansPrixAchat > 0 && <p className="text-xs mt-2" style={{ color: "#8A6A22" }}>{fmt(d.ventesPeriode.caSansPrixAchat)} F de ventes concernent des articles sans prix d'achat : non comptés. Le prix d'achat est celui facturé par le fournisseur (sans transport ni douane) : la marge réelle est un peu plus basse.</p>}
           </div>
           <div className="rounded-xl p-4" style={carte}>
-            <p className="text-sm font-medium mb-2">Par article</p>
-            <div className="overflow-x-auto"><table className="w-full text-sm">
+            <div className="flex items-center gap-2 flex-wrap mb-2">
+              <p className="text-sm font-medium">Regrouper par</p>
+              {[["article", "Article"], ["marque", "Marque"], ["collection", "Collection"]].map(([id, lib]) => (
+                <button key={id} type="button" onClick={() => setRegrouper(id)} className="px-3 py-1 rounded-full text-sm"
+                  style={regrouper === id ? { background: "#8C3B2E", color: "#FBF3EC" } : { border: "1px solid #DDD3C4", color: "#6B5D52" }}>{lib}</button>
+              ))}
+            </div>
+            {regrouper !== "article" && (() => {
+              const groupes = new Map();
+              for (const a of d.articles) {
+                const cle = (regrouper === "marque" ? a.marque : a.collection) || "Non renseignée";
+                const g = groupes.get(cle) || { nom: cle, quantite: 0, vente: 0, achat: 0, venteAvecAchat: 0, sansAchat: 0 };
+                g.quantite += a.quantite; g.vente += a.valeurVente || 0;
+                if (a.prixAchat != null) { g.achat += a.valeurAchat || 0; g.venteAvecAchat += a.valeurVente || 0; } else g.sansAchat += a.quantite;
+                groupes.set(cle, g);
+              }
+              const lignes = [...groupes.values()].sort((x, y) => y.vente - x.vente);
+              return (
+                <div className="overflow-x-auto"><table className="w-full text-sm">
+                  <thead><tr style={{ color: "#6B5D52" }}>{[regrouper === "marque" ? "Marque" : "Collection", "Stock", "Valeur d'achat", "Valeur de vente", "Écart", libelleTaux].map((t, i) => <th key={t} className={`py-2 ${i === 0 ? "text-left" : "text-right"}`}>{t}</th>)}</tr></thead>
+                  <tbody>{lignes.map((g) => { const ecart = g.venteAvecAchat - g.achat; const base = surAchat ? g.achat : g.venteAvecAchat; const t = g.achat > 0 || g.venteAvecAchat > 0 ? (base > 0 ? Math.round((ecart / base) * 1000) / 10 : null) : null;
+                    return (
+                    <tr key={g.nom} style={{ borderTop: "1px solid #EFE7D9" }}>
+                      <td className="py-2">{g.nom}{g.sansAchat > 0 && <span className="text-xs" style={{ color: "#8A6A22" }}> ({g.sansAchat} sans prix d'achat)</span>}</td>
+                      <td className="text-right">{g.quantite}</td><td className="text-right">{g.achat > 0 ? `${fmt(g.achat)} F` : "—"}</td>
+                      <td className="text-right">{fmt(g.vente)} F</td><td className="text-right">{g.achat > 0 ? `${fmt(ecart)} F` : "—"}</td><td className="text-right font-medium">{pct(t)}</td>
+                    </tr>); })}</tbody></table></div>
+              );
+            })()}
+            {regrouper === "article" && <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead><tr style={{ color: "#6B5D52" }}>{["Article", "Marque", "Stock", "Achat", "Vente", "Marge", libelleTaux].map((t, i) => <th key={t} className={`py-2 ${i < 2 ? "text-left" : "text-right"}`}>{t}</th>)}</tr></thead>
               <tbody>{d.articles.map((a) => (
                 <tr key={a.id} style={{ borderTop: "1px solid #EFE7D9" }}>
@@ -64,7 +93,7 @@ export function ValeurStock() {
                   <td className="text-right">{a.prixAchat != null ? `${fmt(a.prixAchat)} F${a.prixAchatEuro != null ? ` (${String(a.prixAchatEuro).replace(".", ",")} €)` : ""}` : "—"}</td>
                   <td className="text-right">{fmt(a.prixVente)} F</td><td className="text-right">{a.marge != null ? `${fmt(a.marge)} F` : "—"}</td><td className="text-right font-medium">{pct(surAchat ? a.tauxMarge : a.tauxMarque)}</td>
                 </tr>
-              ))}</tbody></table></div>
+              ))}</tbody></table></div>}
           </div>
         </div>
       )}
