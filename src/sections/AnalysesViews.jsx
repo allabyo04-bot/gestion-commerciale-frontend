@@ -115,6 +115,21 @@ export function HabitudesClientes() {
   const [f, setF] = useState({ dateDebut: "", dateFin: "", boutique: "", q: "", marque: "" });
   const { d, error, setError, valide } = useAnalyse(api.analyses.habitudesClientes, f);
   const [marques, setMarques] = useState([]);
+  const [export_, setExport] = useState(false);
+  const exporter = async () => {
+    setExport(true);
+    try {
+      const r = await api.analyses.habitudesClientes({ ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), tout: "1" });
+      const lignes = [["Cliente", "Téléphone", "Total paires", f.marque ? `Paires ${f.marque}` : "", "Marques préférées", "Pointures", "Boutique"]];
+      r.clientes.forEach((c) => lignes.push([c.nomPrenoms, c.telephone || "", c.paires, f.marque ? c.pairesMarque : "", c.marques.map((m) => `${m.nom} (${m.paires})`).join(", "), c.pointures.map((p) => `T${p.nom}`).join(", "), c.boutiques.join(", ")]));
+      const csv = lignes.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = `clientes${f.marque ? "_" + f.marque.replace(/[^A-Za-z0-9]+/g, "-") : ""}_${aujourdhui()}.csv`;
+      a.click();
+    } catch (e) { setError(e.message); }
+    setExport(false);
+  };
   useEffect(() => { if (d?.marquesDispo && !f.marque) setMarques(d.marquesDispo); }, [d, f.marque]);
   return (
     <div>
@@ -125,6 +140,7 @@ export function HabitudesClientes() {
           <option value="">Toutes les marques</option>
           {marques.map((m) => <option key={m} value={m}>{m}</option>)}
         </select>
+        <button onClick={exporter} disabled={export_ || !d} className="ml-auto px-3 py-1.5 rounded-lg text-sm font-medium" style={{ border: "1px solid #DDD3C4", color: "#8C3B2E", opacity: export_ ? 0.6 : 1 }}>{export_ ? "Préparation…" : "Exporter la liste (Excel)"}</button>
       </div>
       {!valide && <p className="text-xs mb-3" style={{ color: "#B04A3B" }}>Choisis deux dates, la première avant la seconde.</p>}
       <ErrorBanner error={error} onClose={() => setError("")} />
