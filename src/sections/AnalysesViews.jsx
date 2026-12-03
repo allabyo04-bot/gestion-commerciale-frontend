@@ -112,11 +112,20 @@ export function MeilleursMois() {
 
 // G1 (simple) — nombre de clientes par boutique et habitudes d'achat.
 export function HabitudesClientes() {
-  const [f, setF] = useState({ dateDebut: "", dateFin: "", boutique: "", q: "" });
+  const [f, setF] = useState({ dateDebut: "", dateFin: "", boutique: "", q: "", marque: "" });
   const { d, error, setError, valide } = useAnalyse(api.analyses.habitudesClientes, f);
+  const [marques, setMarques] = useState([]);
+  useEffect(() => { if (d?.marquesDispo && !f.marque) setMarques(d.marquesDispo); }, [d, f.marque]);
   return (
     <div>
       <Filtres f={f} set={setF} avecRecherche />
+      <div className="flex items-center gap-2 mb-3 text-sm">
+        <span>Marque :</span>
+        <select value={f.marque} onChange={(e) => setF({ ...f, marque: e.target.value })} style={selectStyle}>
+          <option value="">Toutes les marques</option>
+          {marques.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+      </div>
       {!valide && <p className="text-xs mb-3" style={{ color: "#B04A3B" }}>Choisis deux dates, la première avant la seconde.</p>}
       <ErrorBanner error={error} onClose={() => setError("")} />
       {d && (
@@ -125,9 +134,11 @@ export function HabitudesClientes() {
           <div className="rounded-xl p-4" style={carte}>
             <Tableau vide="Aucune cliente identifiée sur cette période." lignes={d.clientes} colonnes={[
               { titre: "Cliente", valeur: (c) => c.nomPrenoms }, { titre: "Paires", valeur: (c) => c.paires },
+              ...(f.marque ? [{ titre: `Paires ${f.marque}`, valeur: (c) => c.pairesMarque }] : []),
               { titre: "Marques préférées", valeur: (c) => c.marques.map((m) => `${m.nom} (${m.paires})`).join(", ") },
               { titre: "Pointures", valeur: (c) => c.pointures.map((p) => `T${p.nom}`).join(", ") }, { titre: "Boutique", valeur: (c) => c.boutiques.join(", ") }]} />
-            <Note>Les 200 clientes qui ont le plus acheté. Le détail par modèle, couleur ou talon viendra avec la fiche article enrichie.</Note>
+            {f.marque && <p className="text-xs mb-2">{d.nbFiltrees} cliente(s) ont acheté {f.marque}.</p>}
+            <Note>Les 200 clientes qui ont le plus acheté{f.marque ? ` cette marque` : ""}. Le détail par modèle, couleur ou talon viendra avec la fiche article enrichie.</Note>
           </div>
         </div>
       )}
