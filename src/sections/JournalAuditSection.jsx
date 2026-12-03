@@ -19,6 +19,7 @@ const ACTION_LABELS = {
   ECART_STOCK_REJETE: "Écart de stock rejeté",
   ARTICLES_REACTIVES: "Articles remis en vente",
   STOCK_VEILLE_REMIS_A_ZERO: "Stock des articles en veille remis à zéro",
+  STOCK_VEILLE_RESTAURE: "Stock des articles en veille remis en place (annulation)",
   COLLECTION_ATTRIBUEE: "Collection attribuée",
 };
 const ACTION_COLORS = {

@@ -327,6 +327,8 @@ ajouterStock: (id, boutique, pointure, quantite) =>
     ecarts: (statut = "OUVERT") => request(`/api/articles/ecarts?statut=${statut}`),
     traiterEcarts: (data) => request("/api/articles/ecarts/traiter", { method: "PUT", body: data }),
     rattacherCollection: (data) => request("/api/articles/collection-masse", { method: "PUT", body: data }),
+    sauvegardesVeille: () => request("/api/articles/sauvegardes-veille"),
+    restaurerVeille: (lotId, codeConfirmation) => request("/api/articles/restaurer-veille", { method: "PUT", body: { lotId, codeConfirmation } }),
     remettreAZeroVeille: (codeConfirmation) => request("/api/articles/remettre-a-zero-veille", { method: "PUT", body: { codeConfirmation } }),
     reactiverAvecStock: () => request("/api/articles/reactiver-avec-stock", { method: "PUT" }),
   },

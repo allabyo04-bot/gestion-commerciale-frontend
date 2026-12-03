@@ -2292,8 +2292,13 @@ function ArticlesEnVeille({ onChanged }) {
   const [confirmer, setConfirmer] = useState(false);
   const [info, setInfo] = useState("");
   const [zero, setZero] = useState(null); // { code } quand la fenêtre de remise à zéro est ouverte
-  const charger = useCallback(() => { api.articles.enVeille().then(setData).catch((e) => setErreur(e.message)); }, []);
+  const [sauvegardes, setSauvegardes] = useState([]);
+  const [resto, setResto] = useState(null); // { lotId, code, erreur } fenêtre de restauration
+  const charger = useCallback(() => { api.articles.enVeille().then(setData).catch((e) => setErreur(e.message)); api.articles.sauvegardesVeille().then(setSauvegardes).catch(() => {}); }, []);
   useEffect(() => { charger(); }, [charger]);
+  const restaurer = async () => {
+    try { const r = await api.articles.restaurerVeille(resto.lotId, resto.code); setResto(null); setInfo(`Stock remis en place : ${fmt(r.paires)} paire(s) sur ${fmt(r.lignes)} ligne(s).`); charger(); onChanged(); } catch (e) { setResto((z) => ({ ...z, erreur: e.message })); }
+  };
   const remettreAZero = async () => {
     try { const r = await api.articles.remettreAZeroVeille(zero.code); setZero(null); setInfo(`Stock remis à zéro : ${fmt(r.paires)} paire(s) sur ${fmt(r.lignes)} ligne(s).`); charger(); onChanged(); } catch (e) { setZero((z) => ({ ...z, erreur: e.message })); }
   };
@@ -2314,11 +2319,37 @@ function ArticlesEnVeille({ onChanged }) {
         {data.nbAvecStock > 0 && <button onClick={() => setZero({ code: "" })} className="mt-3 ml-0 sm:ml-2 px-4 py-2 rounded-lg text-sm font-medium" style={{ border: "1px solid #E3C4BD", color: "#B04A3B" }}>Ce stock n'existe plus : le remettre à zéro</button>}
         {info && <p className="text-xs mt-2" style={{ color: "#3F6B4A" }}>{info}</p>}
       </div>
+      {sauvegardes.length > 0 && (
+        <div className="rounded-2xl p-4 mb-4" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
+          <p className="text-sm font-medium mb-2">Parachute : remises à zéro déjà faites</p>
+          {sauvegardes.map((l) => (
+            <div key={l.lotId} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm" style={{ borderTop: "1px solid #F1EADD" }}>
+              <span>{new Date(l.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })} · <strong>{fmt(l.paires)}</strong> paires sur {fmt(l.lignes)} lignes {l.restaure && <em style={{ color: "#3F6B4A" }}>· remis en place</em>}</span>
+              {!l.restaure && <button onClick={() => setResto({ lotId: l.lotId, code: "" })} className="px-3 py-1.5 rounded-lg text-sm font-medium" style={{ border: "1px solid #DDD3C4", color: "#8C3B2E" }}>Annuler la remise à zéro</button>}
+            </div>
+          ))}
+        </div>
+      )}
+      {resto && (
+        <div className="fixed inset-0 flex items-center justify-center p-4 z-20" style={{ background: "rgba(43,35,32,0.45)" }}>
+          <div className="rounded-xl p-6 max-w-md w-full" style={{ background: "#FFFDF9" }}>
+            <p className="font-display text-lg font-semibold mb-2">Remettre le stock comme avant ?</p>
+            <p className="text-sm mb-3" style={{ color: "#6B5D52" }}>Les quantités sauvegardées avant la remise à zéro seront rajoutées au stock des articles en veille. Chaque ligne est notée dans l'historique des mouvements. Une sauvegarde ne se restaure qu'une fois.</p>
+            <label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Code de confirmation</label>
+            <input type="password" autoComplete="off" value={resto.code} onChange={(e) => setResto({ ...resto, code: e.target.value, erreur: "" })} style={selectStyle} />
+            {resto.erreur && <p className="text-xs mt-2" style={{ color: "#B04A3B" }}>{resto.erreur}</p>}
+            <div className="flex gap-2 mt-4">
+              <button onClick={restaurer} disabled={!resto.code} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC", opacity: resto.code ? 1 : 0.5 }}>Remettre en place</button>
+              <button onClick={() => setResto(null)} className="px-4 py-2 rounded-lg text-sm" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Fermer</button>
+            </div>
+          </div>
+        </div>
+      )}
       {zero && (
         <div className="fixed inset-0 flex items-center justify-center p-4 z-20" style={{ background: "rgba(43,35,32,0.45)" }}>
           <div className="rounded-xl p-6 max-w-md w-full" style={{ background: "#FFFDF9" }}>
             <p className="font-display text-lg font-semibold mb-2">Remettre ce stock à zéro ?</p>
-            <p className="text-sm mb-3" style={{ color: "#6B5D52" }}>Les <strong>{fmt(total)}</strong> paires des articles en veille ({fmt(data.nbAvecStock)} articles) passeront à 0 dans les deux boutiques. Chaque ligne est notée dans l'historique des mouvements comme une correction. <strong>Cette action ne se défait pas d'un clic.</strong></p>
+            <p className="text-sm mb-3" style={{ color: "#6B5D52" }}>Les <strong>{fmt(total)}</strong> paires des articles en veille ({fmt(data.nbAvecStock)} articles) passeront à 0 dans les deux boutiques. Chaque ligne est notée dans l'historique des mouvements comme une correction. Une photo du stock est gardée avant : tu pourras tout remettre en place avec le bouton « Annuler la remise à zéro » qui apparaîtra sur cet écran.</p>
             <label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Code de confirmation</label>
             <input type="password" autoComplete="off" value={zero.code} onChange={(e) => setZero({ ...zero, code: e.target.value, erreur: "" })} style={selectStyle} />
             {zero.erreur && <p className="text-xs mt-2" style={{ color: "#B04A3B" }}>{zero.erreur}</p>}
