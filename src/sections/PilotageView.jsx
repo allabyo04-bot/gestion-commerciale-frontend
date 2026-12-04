@@ -8,9 +8,111 @@ import { ErrorBanner } from "../components/Shared.jsx";
 const carte = { background: "#FFFFFF", border: "1px solid #EAE1D2" };
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const LIBELLE = { remerciement_achat: "Remerciement après achat", relance_cliente: "Relance (cliente absente)", catalogue_arrivage: "Catalogue (nouvel arrivage)" };
+const MOIS_COURT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const nomMois = (m) => { const [a, n] = String(m).split("-"); return `${MOIS[Number(n) - 1] || n} ${a}`; };
 const moisCourant = () => new Date().toISOString().slice(0, 7);
 function decaler(m, delta) { const [a, n] = m.split("-").map(Number); const d = new Date(Date.UTC(a, n - 1 + delta, 1)); return d.toISOString().slice(0, 7); }
+
+// Montants abrégés pour les axes : 44,4 M ; 380 k.
+function court(n) {
+  const v = Math.abs(n);
+  if (v >= 1e6) return `${(n / 1e6).toFixed(v >= 1e7 ? 0 : 1).replace(".", ",")} M`;
+  if (v >= 1e3) return `${Math.round(n / 1e3)} k`;
+  return String(Math.round(n));
+}
+// Échelle « ronde » pour l'axe vertical : plus grand multiple de 1, 2 ou 5 × 10^n au-dessus du maximum.
+function echelle(max) {
+  if (max <= 0) return 1;
+  const p = 10 ** Math.floor(Math.log10(max));
+  for (const m of [1, 2, 5, 10]) if (m * p >= max) return m * p;
+  return 10 * p;
+}
+const L = 720, H = 250, MG = { g: 52, d: 12, h: 14, b: 30 };
+
+// Courbe du chiffre d'affaires jour par jour, avec le mois précédent en trait léger.
+export function CourbeJours({ jours, precedent, mois }) {
+  const [surv, setSurv] = useState(null);
+  const n = Math.max(jours.length, precedent.length);
+  const max = echelle(Math.max(1, ...jours.map((j) => j.ca), ...precedent.map((j) => j.ca)));
+  const x = (i) => MG.g + (i / Math.max(1, n - 1)) * (L - MG.g - MG.d);
+  const y = (v) => H - MG.b - (v / max) * (H - MG.b - MG.h);
+  const chemin = (serie) => serie.map((j, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(j.ca).toFixed(1)}`).join(" ");
+  const pic = jours.reduce((m, j, i) => (j.ca > (jours[m]?.ca ?? -1) ? i : m), 0);
+  const ticksY = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
+  const [a, m] = mois.split("-").map(Number);
+  const jourX = (i) => `${i + 1} ${MOIS[m - 1]}`;
+  const actif = surv != null ? surv : null;
+  return (
+    <div>
+      <svg viewBox={`0 0 ${L} ${H}`} width="100%" role="img" aria-label="Chiffre d'affaires par jour" onMouseLeave={() => setSurv(null)}>
+        {ticksY.map((t) => (
+          <g key={t}>
+            <line x1={MG.g} x2={L - MG.d} y1={y(t)} y2={y(t)} stroke="#EFE7D9" strokeWidth="1" />
+            <text x={MG.g - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#6B5D52">{court(t)}</text>
+          </g>
+        ))}
+        {Array.from({ length: n }, (_, i) => i).filter((i) => i === 0 || (i + 1) % 5 === 0).map((i) => (
+          <text key={i} x={x(i)} y={H - 10} textAnchor="middle" fontSize="11" fill="#6B5D52">{i + 1}</text>
+        ))}
+        <path d={chemin(precedent)} fill="none" stroke="#C9BCA9" strokeWidth="1.5" strokeDasharray="4 3" />
+        <path d={chemin(jours)} fill="none" stroke="#8C3B2E" strokeWidth="2.5" strokeLinejoin="round" />
+        {jours[pic]?.ca > 0 && (
+          <g>
+            <circle cx={x(pic)} cy={y(jours[pic].ca)} r="4" fill="#8C3B2E" />
+            <text x={Math.min(Math.max(x(pic), MG.g + 30), L - 40)} y={y(jours[pic].ca) - 9} textAnchor="middle" fontSize="11" fontWeight="600" fill="#8C3B2E">{court(jours[pic].ca)} F (le {pic + 1})</text>
+          </g>
+        )}
+        {actif != null && (
+          <g>
+            <line x1={x(actif)} x2={x(actif)} y1={MG.h} y2={H - MG.b} stroke="#6B5D52" strokeWidth="1" strokeDasharray="2 3" />
+            {jours[actif] && <circle cx={x(actif)} cy={y(jours[actif].ca)} r="4" fill="#8C3B2E" />}
+            {precedent[actif] && <circle cx={x(actif)} cy={y(precedent[actif].ca)} r="3.5" fill="#C9BCA9" />}
+          </g>
+        )}
+        {Array.from({ length: n }, (_, i) => (
+          <rect key={i} x={x(i) - (L - MG.g - MG.d) / (2 * Math.max(1, n - 1))} y={MG.h} width={(L - MG.g - MG.d) / Math.max(1, n - 1)} height={H - MG.b - MG.h} fill="transparent" onMouseEnter={() => setSurv(i)} onClick={() => setSurv(i)} />
+        ))}
+      </svg>
+      <div className="flex items-center gap-4 text-xs flex-wrap" style={{ color: "#6B5D52" }}>
+        <span className="flex items-center gap-1.5"><span style={{ width: 18, height: 3, background: "#8C3B2E", display: "inline-block" }} /> {nomMois(mois)}</span>
+        <span className="flex items-center gap-1.5"><span style={{ width: 18, height: 0, borderTop: "2px dashed #C9BCA9", display: "inline-block" }} /> mois précédent</span>
+        <span className="ml-auto font-medium" style={{ color: "#3A2E26", minHeight: 16 }}>
+          {actif != null ? `${jourX(actif)} : ${fmt(jours[actif]?.ca || 0)} F · ${jours[actif]?.nb || 0} vente(s)${precedent[actif] ? ` (mois précédent : ${fmt(precedent[actif].ca)} F)` : ""}` : "Passe la souris (ou touche) sur un jour pour voir le détail"}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// Barres du chiffre d'affaires des 12 derniers mois ; le mois affiché est en couleur pleine.
+export function BarresMois({ mois12, courant, onChoisir }) {
+  const max = echelle(Math.max(1, ...mois12.map((m) => m.ca)));
+  const w = (L - MG.g - MG.d) / mois12.length;
+  const y = (v) => H - MG.b - (v / max) * (H - MG.b - MG.h);
+  const ticksY = [0, 0.5, 1].map((f) => f * max);
+  return (
+    <svg viewBox={`0 0 ${L} ${H}`} width="100%" role="img" aria-label="Chiffre d'affaires des 12 derniers mois">
+      {ticksY.map((t) => (
+        <g key={t}>
+          <line x1={MG.g} x2={L - MG.d} y1={y(t)} y2={y(t)} stroke="#EFE7D9" strokeWidth="1" />
+          <text x={MG.g - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#6B5D52">{court(t)}</text>
+        </g>
+      ))}
+      {mois12.map((m, i) => {
+        const actif = m.mois === courant;
+        const bx = MG.g + i * w + w * 0.18, bw = w * 0.64;
+        return (
+          <g key={m.mois} onClick={() => onChoisir(m.mois)} style={{ cursor: "pointer" }}>
+            <rect x={bx} y={y(m.ca)} width={bw} height={Math.max(0, H - MG.b - y(m.ca))} rx="3" fill={actif ? "#8C3B2E" : "#D9C3BC"} />
+            {m.ca > 0 && <text x={bx + bw / 2} y={y(m.ca) - 5} textAnchor="middle" fontSize="10.5" fontWeight={actif ? 700 : 400} fill={actif ? "#8C3B2E" : "#6B5D52"}>{court(m.ca)}</text>}
+            <text x={bx + bw / 2} y={H - 10} textAnchor="middle" fontSize="11" fontWeight={actif ? 700 : 400} fill={actif ? "#3A2E26" : "#6B5D52"}>{MOIS_COURT[Number(m.mois.slice(5)) - 1]}</text>
+            <rect x={MG.g + i * w} y={MG.h} width={w} height={H - MG.b - MG.h + 20} fill="transparent" />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
 
 function Evolution({ v }) {
   if (v == null) return <span className="text-xs" style={{ color: "#6B5D52" }}>pas de comparaison</span>;
@@ -64,6 +166,15 @@ export default function PilotageView() {
             <Chiffre titre="Panier moyen" valeur={`${fmt(v.panierMoyen)} F`} />
             <Chiffre titre="Remises accordées" valeur={`${fmt(v.remises)} F`} />
           </div>
+
+          <Bloc titre="Chiffre d'affaires jour par jour">
+            <CourbeJours jours={d.graphiques.jours} precedent={d.graphiques.joursMoisPrecedent} mois={d.mois} />
+          </Bloc>
+
+          <Bloc titre="Les 12 derniers mois">
+            <BarresMois mois12={d.graphiques.douzeMois} courant={d.mois} onChoisir={setMois} />
+            <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Un clic sur un mois l'affiche. Total des ventes validées, en francs.</p>
+          </Bloc>
 
           <Bloc titre="Comparaison">
             <Ligne a={`${nomMois(d.comparaison.moisPrecedent.mois)} (mois précédent)`} b={<>{fmt(d.comparaison.moisPrecedent.ca)} F · {fmt(d.comparaison.moisPrecedent.nb)} vente(s) &nbsp;<Evolution v={d.comparaison.moisPrecedent.evolutionCa} /></>} />
