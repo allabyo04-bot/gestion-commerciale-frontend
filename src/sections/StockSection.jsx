@@ -5,6 +5,7 @@ import { FAMILLES, BOUTIQUES, POINTURES, fmt } from "../constants.js";
 import { usePointures, LIBELLE_PUBLIC } from "../publics.js";
 import { Field, ConfirmModal, ErrorBanner, inputStyle, selectStyle } from "../components/Shared.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import CategoriesSiteView from "./CategoriesSiteView.jsx";
 import { useCaracteristiques, FiltresCaracteristiques, correspondAuxFiltres, BadgesCaracteristiques, ChampsCaracteristiques, GestionCaracteristiques } from "./CaracteristiquesViews.jsx";
 
 const FAMILLE_COLORS = { Chaussure: { bg: "#8C3B2E", fg: "#FBF3EC" }, Sac: { bg: "#A8823D", fg: "#2B2320" }, "Article d'entretien": { bg: "#5C7A5E", fg: "#FBF3EC" } };
@@ -32,6 +33,7 @@ export default function StockSection() {
   const estAdmin = !!user?.role?.systeme;
   const lot5 = !!fonctions?.lot5;
   const stockCol = !!fonctions?.stockCollections;
+  const fonctionsSite = fonctions;
   // Profil « consultation du stock » : voit l'état du stock et le stock par collection, sans rien pouvoir modifier.
   const peutModifier = estAdmin || !!permissions?.stock;
   const carac = useCaracteristiques(lot5);
@@ -160,7 +162,7 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
       <div className="flex gap-6 items-start">
         <div className="flex flex-col gap-2 shrink-0" style={{ width: "200px" }}>
           {(peutModifier
-            ? [["articles", "Articles"], ["marques", "Marques (sous-familles)"], ["virements", "Virements"], ["historique", "Historique des mouvements"], ["etat-stock", "État du stock"], ...(stockCol ? [["recherche", "Rechercher un article"], ["compter", "Compter une marque"], ["ecarts", "Écarts signalés"], ["collections", "Stock par collection"]] : []), ...(estAdmin && stockCol ? [["veille", "Articles en veille"]] : []), ["import", "Import"], ["inventaire", "Inventaire (Excel)"], ["soldes", "Soldes"], ["reception", "Réception"], ...(lot5 && estAdmin ? [["caracteristiques", "Caractéristiques"]] : [])]
+            ? [["articles", "Articles"], ["marques", "Marques (sous-familles)"], ["virements", "Virements"], ["historique", "Historique des mouvements"], ["etat-stock", "État du stock"], ...(stockCol ? [["recherche", "Rechercher un article"], ["compter", "Compter une marque"], ["ecarts", "Écarts signalés"], ["collections", "Stock par collection"]] : []), ...(estAdmin && stockCol ? [["veille", "Articles en veille"]] : []), ["import", "Import"], ["inventaire", "Inventaire (Excel)"], ["soldes", "Soldes"], ["reception", "Réception"], ...(lot5 && estAdmin ? [["caracteristiques", "Caractéristiques"]] : []), ...(estAdmin && fonctionsSite?.siteEcommerce ? [["categories-site", "Catégories du site"]] : [])]
             : [["etat-stock", "État du stock"], ...(stockCol ? [["recherche", "Rechercher un article"], ["compter", "Compter une marque"], ["ecarts", "Écarts signalés"], ["collections", "Stock par collection"]] : [])]
           ).map(([id, label]) => (
             <button key={id} onClick={() => setTab(id)} className="px-4 py-2 rounded-lg text-sm font-medium text-left" style={tab === id ? { background: "#2B2320", color: "#FBF3EC" } : { background: "transparent", color: "#6B5D52", border: "1px solid #DDD3C4" }}>{label}</button>
@@ -392,6 +394,7 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
       {!loading && tab === "ecarts" && stockCol && <EcartsSignales estAdmin={estAdmin} onChanged={load} />}
       {!loading && tab === "collections" && stockCol && <StockParCollection />}
       {!loading && tab === "veille" && estAdmin && stockCol && <ArticlesEnVeille onChanged={load} />}
+      {tab === "categories-site" && estAdmin && fonctionsSite?.siteEcommerce && <CategoriesSiteView />}
       {!loading && tab === "etat-stock" && <EtatStockSection articles={articles || []} brands={brands} estAdmin={estAdmin} />}
       {tab === "import" && <ImportSection brands={brands} onImported={load} />}
       {tab === "inventaire" && <InventaireSection brands={brands} onApplique={load} stockCol={stockCol} />}

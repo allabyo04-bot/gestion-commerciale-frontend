@@ -178,6 +178,14 @@ export const api = {
   valeurStock: (params = {}) => request(`/api/etats/valeur-stock?${new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString()}`),
   prixAchatEuro: (articleId, prixAchatEuro) => request(`/api/articles/${articleId}/prix-achat-euro`, { method: "PUT", body: { prixAchatEuro } }),
   whatsapp: { etat: () => request("/api/whatsapp/etat"), modeleRecu: () => request("/api/whatsapp/modele-recu"), modeles: () => request("/api/whatsapp/modeles"), soumettreModeles: () => request("/api/whatsapp/modeles/soumettre", { method: "POST" }) },
+  // Site e-commerce : catégories du site et classement (interrupteur « siteEcommerce »).
+  site: {
+    categories: () => request("/api/site/categories"),
+    creerCategories: (noms) => request("/api/site/categories", { method: "POST", body: { noms } }),
+    classement: (params = {}) => request(`/api/site/classement?${new URLSearchParams(Object.fromEntries(Object.entries(params).filter(([, v]) => v)))}`),
+    classer: (articleId, categorieIds) => request(`/api/site/classement/${articleId}`, { method: "PUT", body: { categorieIds } }),
+    importer: (body) => request("/api/site/classement/import", { method: "POST", body }),
+  },
   // Campagnes WhatsApp (interrupteur « campagnes »).
   campagnes: {
     modeles: () => request("/api/campagnes/modeles"),
