@@ -11,6 +11,7 @@ import { PaiementsLivreurs } from "./PaiementsLivreursView.jsx";
 import { SuiviRecusWhatsapp } from "./SuiviRecusWhatsappView.jsx";
 import { FichesIncompletes, EtatBonus, NouvellesClientes } from "./EtatsClientesViews.jsx";
 import { PointuresParMarque, MeilleursMois, HabitudesClientes } from "./AnalysesViews.jsx";
+import CampagnesView from "./CampagnesView.jsx";
 
 const COULEUR = { fond: "#FAF7F2", carte: "#FFFDF9", bordure: "#DDD3C4", texte: "#2B2320", texteDoux: "#6B5D52", accent: "#8C3B2E" };
 
@@ -26,7 +27,7 @@ function todayISO() {
 const GROUPES_ETATS = [
   ["Ventes", ["date", "mode", "type", "vendeur", "recap", "meilleurs-mois"]],
   ["Livraisons", ["livraisons", "stats-lieux", "exp-ci", "exp-hci", "frais-exp", "paiements-livreurs"]],
-  ["Clientes", ["clients", "nouvelles-cl", "remercier", "relancer", "bonus-etat", "fiches-inc", "habitudes"]],
+  ["Clientes", ["clients", "nouvelles-cl", "remercier", "relancer", "bonus-etat", "fiches-inc", "habitudes", "campagnes"]],
   ["Stock", ["paires", "pointures-marque", "valeur-stock"]],
   ["Contrôle", ["audit", "suivi-recus-wa"]],
 ];
@@ -247,6 +248,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
     ...(estAdmin && lot2 ? [{ id: "fiches-inc", label: "Fiches incomplètes", icon: Heart }, { id: "bonus-etat", label: "Bonus", icon: Award }, { id: "nouvelles-cl", label: "Nouvelles clientes", icon: Heart }] : []),
     // Lot 3 (F4, F3, G1) : analyses de ventes et de stock
     ...(estAdmin && lot3 ? [{ id: "pointures-marque", label: "Pointures par marque", icon: Footprints }, { id: "meilleurs-mois", label: "Meilleurs mois", icon: Calendar }, { id: "habitudes", label: "Habitudes des clientes", icon: Heart }] : []),
+    ...(estAdmin && fonctions.campagnes ? [{ id: "campagnes", label: "Campagnes WhatsApp", icon: BellRing }] : []),
     // Suivi des clientes — caché tant que SUIVI_CLIENTES_ACTIF est à false, réservé à l'administratrice
     ...(estAdmin && SUIVI_CLIENTES_ACTIF ? [
       { id: "paires", label: "Paires par marque", icon: Footprints },
@@ -302,11 +304,12 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
         </div>}
 
         <div className="flex-1 min-w-0">
-      {ongletSuivi || (lot1 && ["stats-lieux", "exp-ci", "exp-hci", "frais-exp"].includes(sousOnglet)) || (lot7 && sousOnglet === "valeur-stock") || (fonctions.recuWhatsapp && sousOnglet === "suivi-recus-wa") || (lot10 && sousOnglet === "paiements-livreurs") || (lot2 && ["fiches-inc", "bonus-etat", "nouvelles-cl"].includes(sousOnglet)) || (lot3 && ONGLETS_LOT3.includes(sousOnglet)) ? (
+      {ongletSuivi || (lot1 && ["stats-lieux", "exp-ci", "exp-hci", "frais-exp"].includes(sousOnglet)) || (lot7 && sousOnglet === "valeur-stock") || (fonctions.recuWhatsapp && sousOnglet === "suivi-recus-wa") || (lot10 && sousOnglet === "paiements-livreurs") || (lot2 && ["fiches-inc", "bonus-etat", "nouvelles-cl"].includes(sousOnglet)) || (lot3 && ONGLETS_LOT3.includes(sousOnglet)) || (fonctions.campagnes && sousOnglet === "campagnes") ? (
         <>
           {lot3 && sousOnglet === "pointures-marque" && <PointuresParMarque />}
           {lot3 && sousOnglet === "meilleurs-mois" && <MeilleursMois />}
           {lot3 && sousOnglet === "habitudes" && <HabitudesClientes />}
+          {fonctions.campagnes && sousOnglet === "campagnes" && <CampagnesView />}
           {lot2 && sousOnglet === "fiches-inc" && <FichesIncompletes />}
           {lot2 && sousOnglet === "bonus-etat" && <EtatBonus />}
           {lot2 && sousOnglet === "nouvelles-cl" && <NouvellesClientes />}

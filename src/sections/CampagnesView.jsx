@@ -1,0 +1,129 @@
+import { useState, useEffect, useCallback } from "react";
+import { api } from "../api.js";
+import { fmt } from "../constants.js";
+import { ErrorBanner, selectStyle } from "../components/Shared.jsx";
+
+// Campagnes WhatsApp (administratrice, interrupteur « campagnes ») : choisir un modèle approuvé et un public, voir combien de
+// clientes seront touchées, faire un essai sur son propre numéro, puis envoyer par paquets avec le suivi (remis, lus, échecs).
+const carte = { background: "#FFFFFF", border: "1px solid #EAE1D2" };
+const bouton = { background: "#8C3B2E", color: "#FBF3EC" };
+const LIBELLE = { remerciement_achat: "Remerciement après achat", relance_cliente: "Relance (cliente absente)", catalogue_nouveautes: "Catalogue et nouveautés" };
+
+export default function CampagnesView() {
+  const [modeles, setModeles] = useState([]);
+  const [modele, setModele] = useState("");
+  const [f, setF] = useState({ dateDebut: "", dateFin: "", boutique: "", marque: "", pointure: "", inactifDepuisMois: "" });
+  const [options, setOptions] = useState({ marques: [], pointures: [] });
+  const [apercu, setApercu] = useState(null);
+  const [campagneId, setCampagneId] = useState("");
+  const [limite, setLimite] = useState(50);
+  const [essai, setEssai] = useState({ telephone: "", prenom: "" });
+  const [info, setInfo] = useState("");
+  const [error, setError] = useState("");
+  const [enCours, setEnCours] = useState(false);
+  const [confirmer, setConfirmer] = useState(false);
+  const [liste, setListe] = useState([]);
+
+  const filtres = () => Object.fromEntries(Object.entries(f).filter(([, v]) => v));
+  const chargerListe = useCallback(() => { api.campagnes.liste().then(setListe).catch(() => {}); }, []);
+  useEffect(() => {
+    api.campagnes.modeles().then((m) => { setModeles(m); if (m[0]) setModele(m[0].nom); }).catch((e) => setError(e.message));
+    api.analyses.habitudesClientes({}).then((d) => setOptions({ marques: d.marquesDispo || [], pointures: d.pointuresDispo || [] })).catch(() => {});
+    chargerListe();
+  }, [chargerListe]);
+  useEffect(() => { setApercu(null); setCampagneId(""); setInfo(""); }, [modele, f.dateDebut, f.dateFin, f.boutique, f.marque, f.pointure, f.inactifDepuisMois]);
+
+  const calculer = async (id = campagneId) => {
+    setError(""); setEnCours(true);
+    try { setApercu(await api.campagnes.apercu({ modele, filtres: filtres(), campagneId: id || undefined })); } catch (e) { setError(e.message); } finally { setEnCours(false); }
+  };
+  const envoyerEssai = async () => {
+    setError(""); setInfo(""); setEnCours(true);
+    try { await api.campagnes.essai({ modele, telephone: essai.telephone, prenom: essai.prenom }); setInfo("Message d'essai envoyé. Vérifie ton téléphone."); } catch (e) { setError(e.message); } finally { setEnCours(false); }
+  };
+  const envoyer = async () => {
+    setConfirmer(false); setError(""); setInfo(""); setEnCours(true);
+    try {
+      const r = await api.campagnes.envoyer({ modele, filtres: filtres(), limite: Number(limite) || 50, campagneId: campagneId || undefined });
+      setCampagneId(r.campagneId);
+      setInfo(`${fmt(r.envoyes)} message(s) envoyé(s)${r.echecs ? `, ${fmt(r.echecs)} échec(s)` : ""}. Il en reste ${fmt(r.restants)} à envoyer.`);
+      chargerListe();
+      await calculer(r.campagneId);
+    } catch (e) { setError(e.message); } finally { setEnCours(false); }
+  };
+
+  const courant = modeles.find((m) => m.nom === modele);
+  return (
+    <div className="space-y-4">
+      <ErrorBanner error={error} onClose={() => setError("")} />
+      <div className="rounded-xl p-4" style={carte}>
+        <p className="text-sm font-medium mb-1">1. Le message</p>
+        <select value={modele} onChange={(e) => setModele(e.target.value)} style={selectStyle}>
+          {modeles.map((m) => <option key={m.nom} value={m.nom}>{LIBELLE[m.nom] || m.nom}</option>)}
+        </select>
+        {courant && <p className="text-xs mt-2 whitespace-pre-line p-3 rounded-lg" style={{ background: "#F7F2EA", color: "#4A3F37" }}>{courant.corps}</p>}
+        <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>Le modèle doit être « Approuvé » par WhatsApp (Administration &gt; Vérifier les modèles), sinon l'envoi échoue.</p>
+      </div>
+
+      <div className="rounded-xl p-4" style={carte}>
+        <p className="text-sm font-medium mb-2">2. Les clientes visées <span className="font-normal text-xs" style={{ color: "#6B5D52" }}>(seules celles qui ont consenti aux offres sont contactées)</span></p>
+        <div className="flex flex-wrap items-end gap-3 text-sm">
+          <label className="text-xs">Achats du<br /><input type="date" value={f.dateDebut} onChange={(e) => setF({ ...f, dateDebut: e.target.value })} style={selectStyle} /></label>
+          <label className="text-xs">au<br /><input type="date" value={f.dateFin} onChange={(e) => setF({ ...f, dateFin: e.target.value })} style={selectStyle} /></label>
+          <label className="text-xs">Boutique<br /><select value={f.boutique} onChange={(e) => setF({ ...f, boutique: e.target.value })} style={selectStyle}><option value="">Les deux</option><option>Angré</option><option>Koumassi</option></select></label>
+          <label className="text-xs">Marque<br /><select value={f.marque} onChange={(e) => setF({ ...f, marque: e.target.value })} style={selectStyle}><option value="">Toutes</option>{options.marques.map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
+          <label className="text-xs">Pointure<br /><select value={f.pointure} onChange={(e) => setF({ ...f, pointure: e.target.value })} style={selectStyle}><option value="">Toutes</option>{options.pointures.map((p) => <option key={p} value={p}>T{p}</option>)}</select></label>
+          <label className="text-xs">Sans achat depuis<br /><select value={f.inactifDepuisMois} onChange={(e) => setF({ ...f, inactifDepuisMois: e.target.value })} style={selectStyle}><option value="">—</option>{[2, 3, 4, 6, 9, 12].map((n) => <option key={n} value={n}>{n} mois</option>)}</select></label>
+        </div>
+        <button onClick={() => calculer()} disabled={enCours || !modele} className="mt-3 px-4 py-2 rounded-lg text-sm font-medium" style={{ ...bouton, opacity: enCours ? 0.6 : 1 }}>Calculer combien de clientes seront touchées</button>
+        {apercu && (
+          <div className="mt-3 text-sm space-y-1">
+            <p>{fmt(apercu.cibles)} cliente(s) correspondent aux critères, dont <b>{fmt(apercu.consentantes)}</b> ont consenti aux offres.</p>
+            <p>{fmt(apercu.avecNumero)} ont un numéro valide{apercu.dejaContactees ? `, ${fmt(apercu.dejaContactees)} ont déjà reçu ce message récemment (elles sont ignorées)` : ""}.</p>
+            <p>À envoyer : <b>{fmt(apercu.aEnvoyer)}</b>. Maximum autorisé aujourd'hui : {fmt(apercu.resteAujourdhui)} (déjà {fmt(apercu.envoyesAujourdhui)} sur {fmt(apercu.plafondJour)}).</p>
+            {apercu.exemple && <p className="text-xs whitespace-pre-line p-3 rounded-lg mt-2" style={{ background: "#F7F2EA", color: "#4A3F37" }}><b>Exemple pour {apercu.exemple.prenom} :</b>{"\n"}{apercu.exemple.message}</p>}
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-xl p-4" style={carte}>
+        <p className="text-sm font-medium mb-2">3. Essai, puis envoi</p>
+        <div className="flex flex-wrap items-end gap-3 text-xs">
+          <label>Ton numéro<br /><input value={essai.telephone} onChange={(e) => setEssai({ ...essai, telephone: e.target.value })} placeholder="07 00 00 00 00" style={selectStyle} /></label>
+          <label>Prénom à afficher<br /><input value={essai.prenom} onChange={(e) => setEssai({ ...essai, prenom: e.target.value })} placeholder="Phil" style={selectStyle} /></label>
+          <button onClick={envoyerEssai} disabled={enCours || !essai.telephone} className="px-4 py-2 rounded-lg text-sm" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Envoyer un essai</button>
+        </div>
+        <div className="flex flex-wrap items-end gap-3 text-xs mt-4">
+          <label>Nombre de messages à envoyer maintenant<br /><input type="number" min="1" max="250" value={limite} onChange={(e) => setLimite(e.target.value)} style={{ ...selectStyle, width: 120 }} /></label>
+          <button onClick={() => setConfirmer(true)} disabled={enCours || !apercu || !apercu.aEnvoyer} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ ...bouton, opacity: enCours || !apercu || !apercu.aEnvoyer ? 0.5 : 1 }}>{enCours ? "Envoi en cours…" : "Envoyer ce paquet"}</button>
+        </div>
+        {!apercu && <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>Calcule d'abord le nombre de clientes touchées (étape 2).</p>}
+        {info && <p className="text-sm mt-3" style={{ color: "#3F6B4A" }}>{info}</p>}
+      </div>
+
+      <div className="rounded-xl p-4" style={carte}>
+        <p className="text-sm font-medium mb-2">Campagnes déjà envoyées</p>
+        {liste.length === 0 ? <p className="text-xs" style={{ color: "#6B5D52" }}>Aucune pour l'instant.</p> : (
+          <div className="overflow-x-auto"><table className="w-full text-sm">
+            <thead><tr style={{ color: "#6B5D52" }}>{["Date", "Message", "Envoyés", "Remis", "Lus", "Rejetés par WhatsApp", "Échecs"].map((t) => <th key={t} className="text-left font-medium py-2 pr-3">{t}</th>)}</tr></thead>
+            <tbody>{liste.map((c) => <tr key={c.campagneId} style={{ borderTop: "1px solid #EFE7D9" }}><td className="py-2 pr-3">{new Date(c.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</td><td className="pr-3">{LIBELLE[c.modele] || c.modele}</td><td className="pr-3">{c.envoyes}</td><td className="pr-3">{c.remis}</td><td className="pr-3">{c.lus}</td><td className="pr-3">{c.rejetes}</td><td>{c.echecs}</td></tr>)}</tbody>
+          </table></div>
+        )}
+        <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>« Remis » et « Lus » se mettent à jour quand WhatsApp renvoie ses confirmations (quelques minutes). Une cliente qui répond STOP est retirée automatiquement des clientes contactables.</p>
+      </div>
+
+      {confirmer && (
+        <div className="fixed inset-0 flex items-center justify-center p-4 z-20" style={{ background: "rgba(43,35,32,0.4)" }}>
+          <div className="rounded-xl p-6 max-w-sm w-full" style={{ background: "#FFFFFF" }}>
+            <p className="font-display text-lg font-semibold mb-2">Envoyer ce paquet ?</p>
+            <p className="text-sm mb-5" style={{ color: "#6B5D52" }}>Jusqu'à {fmt(Math.min(Number(limite) || 50, apercu?.aEnvoyer || 0))} message(s) « {LIBELLE[modele] || modele} » partiront maintenant. Chaque message est facturé par WhatsApp. Un message envoyé ne peut pas être rappelé.</p>
+            <div className="flex justify-end gap-3">
+              <button onClick={() => setConfirmer(false)} className="px-4 py-2 rounded-lg text-sm" style={{ color: "#6B5D52" }}>Annuler</button>
+              <button onClick={envoyer} className="px-4 py-2 rounded-lg text-sm font-medium" style={bouton}>Envoyer</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

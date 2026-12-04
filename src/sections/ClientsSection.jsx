@@ -490,6 +490,12 @@ function ClientModal({ client, onCancel, onSubmit }) {
             <span>La cliente accepte de recevoir ses reçus sur WhatsApp.</span>
           </label>
         )}
+        {fonctions?.campagnes && (
+          <label className="flex items-start gap-2 text-xs mb-3 p-2 rounded-lg" style={{ background: "#F3F7F3", border: "1px solid #D6E4D6", color: "#2F5A3A" }}>
+            <input type="checkbox" checked={!!form.consentementOffres} onChange={(e) => set("consentementOffres", e.target.checked)} className="mt-0.5" />
+            <span>La cliente accepte de recevoir le catalogue, les nouveautés et les offres sur WhatsApp.</span>
+          </label>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="Carte de Fidélité"><input value={form.carteFidelite} onChange={(e) => set("carteFidelite", e.target.value)} style={inputStyle} /></Field>
           <Field label="Date de Délivrance"><input type="date" value={form.dateDelivrance} onChange={(e) => set("dateDelivrance", e.target.value)} style={inputStyle} /></Field>

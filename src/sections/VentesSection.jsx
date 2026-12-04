@@ -56,8 +56,9 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
   // qu'à la validation de la vente (jamais pendant la saisie), et ne bloque jamais la vente.
   const [nouvelleCliente, setNouvelleCliente] = useState(null); // { telephone, nom, pointure }
   const [carteConflit, setCarteConflit] = useState(null); // propriétaire d'une carte de fidélité déjà attribuée
+  const [consentementOffres, setConsentementOffres] = useState(false); // la cliente accepte le catalogue et les offres (campagnes)
   const [consentementWa, setConsentementWa] = useState(false); // la cliente accepte ses reçus sur WhatsApp (demandé une seule fois)
-  useEffect(() => { setConsentementWa(false); }, [clientId, nouvelleCliente?.telephone]); // propre à chaque cliente
+  useEffect(() => { setConsentementWa(false); setConsentementOffres(false); }, [clientId, nouvelleCliente?.telephone]); // propre à chaque cliente
   const [expeditionZone, setExpeditionZone] = useState("");
   const [expeditionLieu, setExpeditionLieu] = useState("");
   // Lot 10 : livreur qui emmène le colis au point d'expédition (le logiciel signale s'il n'est pas choisi)
@@ -284,6 +285,7 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
         boutique, vendeurId, modeVente, typeVente, clientId: clientId || null,
         nouvelleCliente: !clientId && nouvelleCliente ? { telephone: nouvelleCliente.telephone, nom: nouvelleCliente.nom.trim(), pointure: nouvelleCliente.pointure || undefined, civilite: nouvelleCliente.civilite, jourAnniv: nouvelleCliente.jourAnniv || undefined, moisAnniv: nouvelleCliente.moisAnniv || undefined, commune: nouvelleCliente.commune || undefined, quartier: (nouvelleCliente.quartier || "").trim() || undefined, whatsapp: (nouvelleCliente.whatsapp || "").trim() || undefined, adresse: (nouvelleCliente.adresse || "").trim() || undefined, carteFidelite: (nouvelleCliente.carteFidelite || "").trim() || undefined } : undefined,
         consentementWhatsapp: fonctions.recuWhatsapp && consentementWa ? true : undefined,
+        consentementOffres: fonctions.campagnes && consentementOffres ? true : undefined,
         expeditionZone: modeVente === "Expédition" ? expeditionZone : undefined,
         ...(lot1 && modeVente === "Expédition" && fraisPris ? { fraisPrisEnCharge: true, fraisEstime: Number(fraisEstime) || 0, partCliente: Number(partCliente) || 0 } : {}),
         expeditionLieu: modeVente === "Expédition" ? expeditionLieu.trim() : undefined,
@@ -485,6 +487,12 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
                 <label className="flex items-start gap-2 text-xs mt-2 p-2 rounded-lg" style={{ background: "#F3F7F3", border: "1px solid #D6E4D6", color: "#2F5A3A" }}>
                   <input type="checkbox" checked={consentementWa} onChange={(e) => setConsentementWa(e.target.checked)} className="mt-0.5" />
                   <span>La cliente accepte de recevoir ses reçus sur WhatsApp (à demander une seule fois).</span>
+                </label>
+              )}
+              {fonctions.campagnes && (nouvelleCliente || (clientId && !clients.find((c) => c.id === clientId)?.consentementOffres)) && (
+                <label className="flex items-start gap-2 text-xs mt-2 p-2 rounded-lg" style={{ background: "#F3F7F3", border: "1px solid #D6E4D6", color: "#2F5A3A" }}>
+                  <input type="checkbox" checked={consentementOffres} onChange={(e) => setConsentementOffres(e.target.checked)} className="mt-0.5" />
+                  <span>La cliente accepte de recevoir le catalogue, les nouveautés et les offres sur WhatsApp (à demander une seule fois).</span>
                 </label>
               )}
               {lot1 && !clientId && nouvelleCliente && <FicheNouvelleCliente nc={nouvelleCliente} onChange={setNouvelleCliente} modeVente={modeVente} />}

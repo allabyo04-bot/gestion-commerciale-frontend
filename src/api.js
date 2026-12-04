@@ -178,6 +178,14 @@ export const api = {
   valeurStock: (params = {}) => request(`/api/etats/valeur-stock?${new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString()}`),
   prixAchatEuro: (articleId, prixAchatEuro) => request(`/api/articles/${articleId}/prix-achat-euro`, { method: "PUT", body: { prixAchatEuro } }),
   whatsapp: { etat: () => request("/api/whatsapp/etat"), modeleRecu: () => request("/api/whatsapp/modele-recu"), modeles: () => request("/api/whatsapp/modeles"), soumettreModeles: () => request("/api/whatsapp/modeles/soumettre", { method: "POST" }) },
+  // Campagnes WhatsApp (interrupteur « campagnes »).
+  campagnes: {
+    modeles: () => request("/api/campagnes/modeles"),
+    liste: () => request("/api/campagnes"),
+    apercu: (body) => request("/api/campagnes/apercu", { method: "POST", body }),
+    essai: (body) => request("/api/campagnes/test", { method: "POST", body }),
+    envoyer: (body) => request("/api/campagnes/envoyer", { method: "POST", body }),
+  },
   // Reçu de vente en PDF envoyé par WhatsApp (interrupteur « recuWhatsapp »).
   recuWhatsapp: {
     etat: (venteId) => request(`/api/recu-whatsapp/${venteId}/etat`),
