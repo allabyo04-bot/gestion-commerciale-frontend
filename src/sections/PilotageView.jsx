@@ -172,8 +172,8 @@ export default function PilotageView() {
           </Bloc>
 
           <Bloc titre="Comparaison">
-            <Ligne a={`${nomMois(d.comparaison.moisPrecedent.mois)} (mois précédent)`} b={<>{fmt(d.comparaison.moisPrecedent.ca)} F · {fmt(d.comparaison.moisPrecedent.nb)} vente(s) &nbsp;<Evolution v={d.comparaison.moisPrecedent.evolutionCa} /></>} />
-            <Ligne a={`${nomMois(d.comparaison.anneePrecedente.mois)} (an dernier)`} b={<>{fmt(d.comparaison.anneePrecedente.ca)} F · {fmt(d.comparaison.anneePrecedente.nb)} vente(s) &nbsp;<Evolution v={d.comparaison.anneePrecedente.evolutionCa} /></>} />
+            <Ligne a={`${nomMois(d.comparaison.moisPrecedent.mois)} (mois précédent${d.comparaison.joursEquivalents ? `, du 1er au ${d.comparaison.joursEquivalents}` : ""})`} b={<>{fmt(d.comparaison.moisPrecedent.ca)} F · {fmt(d.comparaison.moisPrecedent.nb)} vente(s) &nbsp;<Evolution v={d.comparaison.moisPrecedent.evolutionCa} /></>} />
+            <Ligne a={`${nomMois(d.comparaison.anneePrecedente.mois)} (an dernier${d.comparaison.joursEquivalents ? `, du 1er au ${d.comparaison.joursEquivalents}` : ""})`} b={<>{fmt(d.comparaison.anneePrecedente.ca)} F · {fmt(d.comparaison.anneePrecedente.nb)} vente(s) &nbsp;<Evolution v={d.comparaison.anneePrecedente.evolutionCa} /></>} />
           </Bloc>
 
           <div className="grid gap-3 lg:grid-cols-2">
