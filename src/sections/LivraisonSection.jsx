@@ -206,6 +206,7 @@ export default function LivraisonSection() {
 function NouveauBonForm({ articles, boutiqueDefaut, clients, onCree, onError, onClientCree }) {
   const { user: utilisateur, fonctions } = useAuth();
   const lot1 = !!fonctions.lot1;
+  const [consentementOffres, setConsentementOffres] = useState(false); // la cliente accepte catalogue et offres (campagnes)
   const [consentementWa, setConsentementWa] = useState(false); // la cliente accepte ses reçus sur WhatsApp (demandé une seule fois)
   const cleBrouillon = `gc_brouillon_bon_${utilisateur?.id || ""}`;
   const [boutique, setBoutique] = useState(boutiqueDefaut);
@@ -287,7 +288,7 @@ function NouveauBonForm({ articles, boutiqueDefaut, clients, onCree, onError, on
     ? (clients || []).filter((c) => c.nomPrenoms.toLowerCase().includes(rechercheClient.trim().toLowerCase()) || (c.telephone || "").includes(rechercheClient.trim())).slice(0, 8)
     : [];
   const choisirClient = (c) => { setClientId(c.id); setClientNom(c.nomPrenoms); setClientTelephone(c.telephone || ""); setClientPointure(c.pointure || ""); setRechercheClient(""); };
-  useEffect(() => { setConsentementWa(false); }, [clientTelephone]); // le consentement est propre à chaque cliente
+  useEffect(() => { setConsentementWa(false); setConsentementOffres(false); }, [clientTelephone]); // le consentement est propre à chaque cliente
   const retirerClient = () => { setClientId(""); setClientNom(""); setClientTelephone(""); setClientPointure(""); setRechercheTel(null); };
 
   const resultatsRecherche = rechercheArticle.trim()
@@ -345,6 +346,7 @@ function NouveauBonForm({ articles, boutiqueDefaut, clients, onCree, onError, on
       const bon = await api.bonsLivraison.creer({
         boutique, clientNom: clientNom.trim() || "Cliente", clientTelephone: clientTelephone.trim(), clientId: clientId || undefined,
         consentementWhatsapp: fonctions.recuWhatsapp && consentementWa ? true : undefined,
+        consentementOffres: fonctions.campagnes && consentementOffres ? true : undefined,
         clientPointure: (clientId || rechercheTel?.trouve) ? undefined : (clientPointure || undefined), commune, quartier: quartier.trim() || undefined, livreurId, notes: notes || undefined,
         avance: avanceNum, avanceModePaiement: avanceNum > 0 ? avanceModePaiement : undefined,
         lignes: lignes.map(({ articleId, pointure, quantite }) => ({ articleId, pointure, quantite })),
@@ -397,6 +399,13 @@ function NouveauBonForm({ articles, boutiqueDefaut, clients, onCree, onError, on
               <label className="flex items-start gap-2 text-xs mt-3 p-2 rounded-lg" style={{ background: "#F3F7F3", border: "1px solid #D6E4D6", color: "#2F5A3A" }}>
                 <input type="checkbox" checked={consentementWa} onChange={(e) => setConsentementWa(e.target.checked)} className="mt-0.5" />
                 <span>La cliente accepte de recevoir ses reçus sur WhatsApp (à demander une seule fois).</span>
+              </label>
+            )}
+
+            {fonctions.campagnes && (
+              <label className="flex items-start gap-2 text-xs mt-2 p-2 rounded-lg" style={{ background: "#F3F7F3", border: "1px solid #D6E4D6", color: "#2F5A3A" }}>
+                <input type="checkbox" checked={consentementOffres} onChange={(e) => setConsentementOffres(e.target.checked)} className="mt-0.5" />
+                <span>La cliente accepte de recevoir le catalogue, les nouveautés et les offres sur WhatsApp (à demander une seule fois).</span>
               </label>
             )}
 
