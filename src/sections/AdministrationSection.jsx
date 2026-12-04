@@ -77,6 +77,16 @@ function WhatsappEtat() {
     setModeleEnCours(true); setModele(null);
     try { setModele(await api.whatsapp.modeleRecu()); } catch (e) { setModele({ erreur: e.message }); } finally { setModeleEnCours(false); }
   };
+  const [campagnes, setCampagnes] = useState(null); // modèles de campagne (remerciement, relance)
+  const [campagnesEnCours, setCampagnesEnCours] = useState(false);
+  const verifierCampagnes = async () => {
+    setCampagnesEnCours(true);
+    try { setCampagnes(await api.whatsapp.modeles()); } catch (e) { setCampagnes({ erreur: e.message }); } finally { setCampagnesEnCours(false); }
+  };
+  const soumettreCampagnes = async () => {
+    setCampagnesEnCours(true);
+    try { const r = await api.whatsapp.soumettreModeles(); const m = await api.whatsapp.modeles(); setCampagnes({ ...m, resultats: r.resultats }); } catch (e) { setCampagnes({ erreur: e.message }); } finally { setCampagnesEnCours(false); }
+  };
   const LIBELLE_STATUT = { APPROVED: "Approuvé ✓", PENDING: "En attente de Meta…", REJECTED: "Refusé ✗", PAUSED: "En pause", DISABLED: "Désactivé", IN_APPEAL: "En appel" };
   const charger = async () => { try { setMessage(""); setEtat(await api.whatsapp.etat()); } catch (e) { setMessage(e.message); } };
   useEffect(() => { charger(); }, []);
@@ -100,6 +110,17 @@ function WhatsappEtat() {
       )}
       <button type="button" onClick={charger} className="mt-3 px-3 py-1.5 rounded-full text-xs" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Actualiser</button>
       <button type="button" onClick={verifierModele} disabled={modeleEnCours} className="mt-3 ml-2 px-3 py-1.5 rounded-full text-xs" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>{modeleEnCours ? "Vérification…" : "Vérifier le modèle du reçu"}</button>
+      <div className="mt-4 pt-3" style={{ borderTop: "1px solid #EFE7D9" }}>
+        <p className="text-sm font-medium mb-1">Modèles de campagne (remerciement, relance)</p>
+        <p className="text-xs mb-2" style={{ color: "#6B5D52" }}>Ces messages doivent être approuvés par WhatsApp avant d'être envoyés. « Soumettre » les envoie à WhatsApp une seule fois ; « Vérifier » montre où ils en sont.</p>
+        <button type="button" onClick={soumettreCampagnes} disabled={campagnesEnCours} className="px-3 py-1.5 rounded-full text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>{campagnesEnCours ? "En cours…" : "Soumettre les modèles"}</button>
+        <button type="button" onClick={verifierCampagnes} disabled={campagnesEnCours} className="ml-2 px-3 py-1.5 rounded-full text-xs" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Vérifier les modèles</button>
+        {campagnes?.erreur && <p className="mt-2 text-xs" style={{ color: "#B04A3B" }}>{campagnes.erreur}</p>}
+        {campagnes?.resultats && campagnes.resultats.map((r) => <p key={r.nom} className="mt-1 text-xs" style={{ color: r.resultat === "refusé" ? "#B04A3B" : "#3F6B4A" }}>{r.nom} : {r.resultat}{r.detail ? ` — ${r.detail}` : ""}</p>)}
+        {campagnes?.modeles && campagnes.modeles.map((m) => (
+          <p key={m.nom} className="mt-1 text-xs" style={{ color: "#6B5D52" }}>Modèle <b>{m.nom}</b> ({m.categorie}) : <b style={{ color: m.statut === "APPROVED" ? "#2F5A3A" : m.statut === "REJECTED" ? "#B04A3B" : "#6B5D52" }}>{m.soumis ? (LIBELLE_STATUT[m.statut] || m.statut) : "pas encore soumis"}</b>{m.raisonRefus ? ` — raison : ${m.raisonRefus}` : ""}</p>
+        ))}
+      </div>
       {modele && (
         <div className="mt-3 text-xs" style={{ color: "#6B5D52" }}>
           {modele.erreur && <p style={{ color: "#B04A3B" }}>{modele.erreur}</p>}
