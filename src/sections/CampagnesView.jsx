@@ -7,11 +7,12 @@ import { ErrorBanner, selectStyle } from "../components/Shared.jsx";
 // clientes seront touchées, faire un essai sur son propre numéro, puis envoyer par paquets avec le suivi (remis, lus, échecs).
 const carte = { background: "#FFFFFF", border: "1px solid #EAE1D2" };
 const bouton = { background: "#8C3B2E", color: "#FBF3EC" };
-const LIBELLE = { remerciement_achat: "Remerciement après achat", relance_cliente: "Relance (cliente absente)", catalogue_nouveautes: "Catalogue et nouveautés" };
+const LIBELLE = { remerciement_achat: "Remerciement après achat", relance_cliente: "Relance (cliente absente)", catalogue_arrivage: "Catalogue (nouvel arrivage)" };
 
 export default function CampagnesView() {
   const [modeles, setModeles] = useState([]);
   const [modele, setModele] = useState("");
+  const [lien, setLien] = useState("CATALOGUE_OH-MY-SANDALS/");
   const [f, setF] = useState({ dateDebut: "", dateFin: "", boutique: "", marque: "", pointure: "", inactifDepuisMois: "" });
   const [options, setOptions] = useState({ marques: [], pointures: [] });
   const [apercu, setApercu] = useState(null);
@@ -31,20 +32,20 @@ export default function CampagnesView() {
     api.analyses.habitudesClientes({}).then((d) => setOptions({ marques: d.marquesDispo || [], pointures: d.pointuresDispo || [] })).catch(() => {});
     chargerListe();
   }, [chargerListe]);
-  useEffect(() => { setApercu(null); setCampagneId(""); setInfo(""); }, [modele, f.dateDebut, f.dateFin, f.boutique, f.marque, f.pointure, f.inactifDepuisMois]);
+  useEffect(() => { setApercu(null); setCampagneId(""); setInfo(""); }, [modele, lien, f.dateDebut, f.dateFin, f.boutique, f.marque, f.pointure, f.inactifDepuisMois]);
 
   const calculer = async (id = campagneId) => {
     setError(""); setEnCours(true);
-    try { setApercu(await api.campagnes.apercu({ modele, filtres: filtres(), campagneId: id || undefined })); } catch (e) { setError(e.message); } finally { setEnCours(false); }
+    try { setApercu(await api.campagnes.apercu({ modele, lien, filtres: filtres(), campagneId: id || undefined })); } catch (e) { setError(e.message); } finally { setEnCours(false); }
   };
   const envoyerEssai = async () => {
     setError(""); setInfo(""); setEnCours(true);
-    try { await api.campagnes.essai({ modele, telephone: essai.telephone, prenom: essai.prenom }); setInfo("Message d'essai envoyé. Vérifie ton téléphone."); } catch (e) { setError(e.message); } finally { setEnCours(false); }
+    try { await api.campagnes.essai({ modele, lien, telephone: essai.telephone, prenom: essai.prenom }); setInfo("Message d'essai envoyé. Vérifie ton téléphone."); } catch (e) { setError(e.message); } finally { setEnCours(false); }
   };
   const envoyer = async () => {
     setConfirmer(false); setError(""); setInfo(""); setEnCours(true);
     try {
-      const r = await api.campagnes.envoyer({ modele, filtres: filtres(), limite: Number(limite) || 50, campagneId: campagneId || undefined });
+      const r = await api.campagnes.envoyer({ modele, lien, filtres: filtres(), limite: Number(limite) || 50, campagneId: campagneId || undefined });
       setCampagneId(r.campagneId);
       setInfo(`${fmt(r.envoyes)} message(s) envoyé(s)${r.echecs ? `, ${fmt(r.echecs)} échec(s)` : ""}. Il en reste ${fmt(r.restants)} à envoyer.`);
       chargerListe();
@@ -62,6 +63,13 @@ export default function CampagnesView() {
           {modeles.map((m) => <option key={m.nom} value={m.nom}>{LIBELLE[m.nom] || m.nom}</option>)}
         </select>
         {courant && <p className="text-xs mt-2 whitespace-pre-line p-3 rounded-lg" style={{ background: "#F7F2EA", color: "#4A3F37" }}>{courant.corps}</p>}
+        {courant?.bouton && (
+          <div className="mt-2">
+            <label className="text-xs block mb-1" style={{ color: "#6B5D52" }}>Nom du catalogue (fin de l'adresse du bouton « {courant.bouton.texte} »)</label>
+            <input value={lien} onChange={(e) => setLien(e.target.value)} placeholder={courant.bouton.exemple} className="w-full px-3 py-2 rounded-lg text-sm" style={{ border: "1px solid #EAE1D2" }} />
+            <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Adresse ouverte par la cliente : {courant.bouton.base}{lien.trim() || "…"}</p>
+          </div>
+        )}
         <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>Le modèle doit être « Approuvé » par WhatsApp (Administration &gt; Vérifier les modèles), sinon l'envoi échoue.</p>
       </div>
 

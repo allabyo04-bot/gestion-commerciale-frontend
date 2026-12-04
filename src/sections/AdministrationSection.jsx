@@ -111,7 +111,7 @@ function WhatsappEtat() {
       <button type="button" onClick={charger} className="mt-3 px-3 py-1.5 rounded-full text-xs" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Actualiser</button>
       <button type="button" onClick={verifierModele} disabled={modeleEnCours} className="mt-3 ml-2 px-3 py-1.5 rounded-full text-xs" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>{modeleEnCours ? "Vérification…" : "Vérifier le modèle du reçu"}</button>
       <div className="mt-4 pt-3" style={{ borderTop: "1px solid #EFE7D9" }}>
-        <p className="text-sm font-medium mb-1">Modèles de campagne (remerciement, relance)</p>
+        <p className="text-sm font-medium mb-1">Modèles de campagne (remerciement, relance, catalogue)</p>
         <p className="text-xs mb-2" style={{ color: "#6B5D52" }}>Ces messages doivent être approuvés par WhatsApp avant d'être envoyés. « Soumettre » les envoie à WhatsApp une seule fois ; « Vérifier » montre où ils en sont.</p>
         <button type="button" onClick={soumettreCampagnes} disabled={campagnesEnCours} className="px-3 py-1.5 rounded-full text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>{campagnesEnCours ? "En cours…" : "Soumettre les modèles"}</button>
         <button type="button" onClick={verifierCampagnes} disabled={campagnesEnCours} className="ml-2 px-3 py-1.5 rounded-full text-xs" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Vérifier les modèles</button>
