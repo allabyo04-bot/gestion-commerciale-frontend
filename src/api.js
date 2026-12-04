@@ -91,6 +91,7 @@ export const api = {
     meilleursMois: (params = {}) => request(`/api/analyses/meilleurs-mois?${new URLSearchParams(params)}`),
     habitudesClientes: (params = {}) => request(`/api/analyses/habitudes-clientes?${new URLSearchParams(params)}`),
   },
+  pilotage: { mois: (m) => request(`/api/pilotage?mois=${encodeURIComponent(m)}`) },
   etatsClientes: {
     fichesIncompletes: (params = {}) => request(`/api/etats-clientes/fiches-incompletes?${new URLSearchParams(params)}`),
     bonus: (params = {}) => request(`/api/etats-clientes/bonus?${new URLSearchParams(params)}`),
