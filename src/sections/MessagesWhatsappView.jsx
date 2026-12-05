@@ -14,6 +14,8 @@ export default function MessagesWhatsappView() {
   const [filtres, setFiltres] = useState({ du: iso(new Date(aujourdhui.getTime() - 30 * 86400000)), au: iso(aujourdhui), type: "", etat: "", q: "" });
   const [cliente, setCliente] = useState(null); // { id, nom }
   const [d, setD] = useState(null);
+  const [anniv, setAnniv] = useState(null);
+  useEffect(() => { api.campagnes.anniversairesDuJour().then(setAnniv).catch(() => {}); }, []);
   const [error, setError] = useState("");
   const [chargement, setChargement] = useState(false);
 
@@ -61,6 +63,24 @@ export default function MessagesWhatsappView() {
         </div>
         {cliente && <p className="text-sm mt-3">Messages reçus par <b>{cliente.nom}</b> <button onClick={() => setCliente(null)} className="ml-2 text-xs underline" style={{ color: "#6B5D52" }}>voir toutes les clientes</button></p>}
       </div>
+
+      {anniv && (
+        <div className="rounded-xl p-4 text-sm" style={carte}>
+          <p className="font-medium">Anniversaires d'aujourd'hui</p>
+          {!anniv.interrupteur ? <p className="text-xs mt-1" style={{ color: "#A33B2E" }}>L'envoi automatique est éteint (interrupteur « anniversaires »).</p>
+            : anniv.premierJanvier ? <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Le 1er janvier, aucun message n'est envoyé : c'est la date par défaut des fiches sans date de naissance.</p>
+            : anniv.fetes === 0 ? <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Aucune cliente ne fête son anniversaire aujourd'hui. L'envoi automatique est actif.</p>
+            : (
+              <p className="text-xs mt-1" style={{ color: "#4A3F37" }}>
+                {fmt(anniv.fetes)} cliente(s) fêtent leur anniversaire · {fmt(anniv.joignables)} joignable(s) par WhatsApp · <span style={{ color: "#3F6B4A" }}>{fmt(anniv.envoyes)} message(s) envoyé(s)</span>
+                {anniv.echecs ? <> · <span style={{ color: "#A33B2E" }}>{fmt(anniv.echecs)} échec(s)</span></> : null}
+                {anniv.sansConsentement ? <> · {fmt(anniv.sansConsentement)} sans consentement aux offres</> : null}
+                {anniv.sansNumero ? <> · {fmt(anniv.sansNumero)} sans numéro valide</> : null}
+                {!anniv.apresHeure ? <> · l'envoi part à partir de {anniv.heureDepart} h</> : anniv.joignables > anniv.envoyes + anniv.echecs ? <> · {fmt(anniv.joignables - anniv.envoyes - anniv.echecs)} en cours d'envoi (le logiciel vérifie toutes les 30 minutes)</> : null}
+              </p>
+            )}
+        </div>
+      )}
 
       {d && d.totaux.length > 0 && (
         <div className="flex flex-wrap gap-3">
