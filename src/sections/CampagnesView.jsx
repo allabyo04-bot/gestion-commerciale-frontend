@@ -7,7 +7,7 @@ import { ErrorBanner, selectStyle } from "../components/Shared.jsx";
 // clientes seront touchées, faire un essai sur son propre numéro, puis envoyer par paquets avec le suivi (remis, lus, échecs).
 const carte = { background: "#FFFFFF", border: "1px solid #EAE1D2" };
 const bouton = { background: "#8C3B2E", color: "#FBF3EC" };
-const LIBELLE = { remerciement_achat: "Remerciement après achat", relance_cliente: "Relance (cliente absente)", catalogue_arrivage: "Catalogue (nouvel arrivage)" };
+const LIBELLE = { remerciement_achat: "Remerciement après achat", relance_cliente: "Relance (cliente absente)", catalogue_arrivage: "Catalogue (nouvel arrivage)", anniversaire_cliente: "Anniversaire (envoi automatique)" };
 
 export default function CampagnesView() {
   const [modeles, setModeles] = useState([]);
@@ -62,6 +62,7 @@ export default function CampagnesView() {
         <select value={modele} onChange={(e) => setModele(e.target.value)} style={selectStyle}>
           {modeles.map((m) => <option key={m.nom} value={m.nom}>{LIBELLE[m.nom] || m.nom}</option>)}
         </select>
+        {courant?.nom === "anniversaire_cliente" && <p className="text-xs mt-2" style={{ color: "#8C3B2E" }}>Ce message part tout seul le jour de l'anniversaire (interrupteur « anniversaires », réservé à Phil). Ici, tu peux seulement l'essayer sur ton numéro (étape 3, « Envoyer un essai »).</p>}
         {courant && <p className="text-xs mt-2 whitespace-pre-line p-3 rounded-lg" style={{ background: "#F7F2EA", color: "#4A3F37" }}>{courant.corps.replace("{{1}}", essai.prenom.trim() || "(prénom de la cliente)")}</p>}
         {courant?.bouton && (
           <div className="mt-2">
