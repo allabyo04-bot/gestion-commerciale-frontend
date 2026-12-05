@@ -16,6 +16,9 @@ export default function CampagnesView() {
   const [f, setF] = useState({ dateDebut: "", dateFin: "", boutique: "", marque: "", pointure: "", inactifDepuisMois: "" });
   const [options, setOptions] = useState({ marques: [], pointures: [] });
   const [apercu, setApercu] = useState(null);
+  const [essais, setEssais] = useState([]);
+  const chargerEssais = () => api.campagnes.essais().then(setEssais).catch(() => {});
+  useEffect(() => { chargerEssais(); }, []);
   const [campagneId, setCampagneId] = useState("");
   const [limite, setLimite] = useState(50);
   const [essai, setEssai] = useState({ telephone: "", prenom: "" });
@@ -40,7 +43,7 @@ export default function CampagnesView() {
   };
   const envoyerEssai = async () => {
     setError(""); setInfo(""); setEnCours(true);
-    try { await api.campagnes.essai({ modele, lien, telephone: essai.telephone, prenom: essai.prenom }); setInfo("Message d'essai envoyé. Vérifie ton téléphone."); } catch (e) { setError(e.message); } finally { setEnCours(false); }
+    try { await api.campagnes.essai({ modele, lien, telephone: essai.telephone, prenom: essai.prenom }); setInfo("Message d'essai envoyé. Vérifie ton téléphone."); } catch (e) { setError(e.message); } finally { setEnCours(false); chargerEssais(); }
   };
   const envoyer = async () => {
     setConfirmer(false); setError(""); setInfo(""); setEnCours(true);
@@ -108,6 +111,15 @@ export default function CampagnesView() {
         </div>
         {!apercu && <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>Calcule d'abord le nombre de clientes touchées (étape 2).</p>}
         {info && <p className="text-sm mt-3" style={{ color: "#3F6B4A" }}>{info}</p>}
+        {essais.length > 0 && (
+          <div className="mt-4 text-xs" style={{ color: "#4A3F37" }}>
+            <p className="font-medium mb-1">Derniers essais <button onClick={chargerEssais} className="ml-2 underline" style={{ color: "#6B5D52" }}>actualiser</button></p>
+            {essais.map((e, i) => {
+              const etat = e.envoi === "ECHEC" ? `échec : ${e.erreur || "inconnu"}` : e.suivi === "failed" ? `non remis : ${e.erreurSuivi || "échec WhatsApp"}` : e.suivi === "read" ? "lu" : e.suivi === "delivered" ? "remis" : e.suivi === "sent" ? "accepté, en attente de remise" : "accepté par WhatsApp (pas encore de confirmation)";
+              return <p key={i} style={{ color: e.envoi === "ECHEC" || e.suivi === "failed" ? "#A33B2E" : "#4A3F37" }}>{new Date(e.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })} · {LIBELLE[e.modele] || e.modele} · {e.telephone} · {etat}</p>;
+            })}
+          </div>
+        )}
       </div>
 
       <div className="rounded-xl p-4" style={carte}>
