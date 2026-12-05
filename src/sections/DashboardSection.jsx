@@ -562,7 +562,7 @@ export default function DashboardSection({ onNaviguerVentes, onNaviguerFidelite,
         )}
       </div>
 
-      {estAdmin && anniversaires.length > 0 && (        <div className="rounded-2xl p-5 mb-6" style={{ background: COULEUR.carte, border: `1px solid ${COULEUR.bordure}` }}>
+      {estAdmin && !fonctions?.anniversaires && anniversaires.length > 0 && (        <div className="rounded-2xl p-5 mb-6" style={{ background: COULEUR.carte, border: `1px solid ${COULEUR.bordure}` }}>
           <p className="text-xs font-mono uppercase tracking-wide mb-3 flex items-center gap-1.5" style={{ color: COULEUR.accent }}>
             <Cake size={14} /> Anniversaires aujourd'hui
           </p>
