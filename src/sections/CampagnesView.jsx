@@ -62,7 +62,7 @@ export default function CampagnesView() {
         <select value={modele} onChange={(e) => setModele(e.target.value)} style={selectStyle}>
           {modeles.map((m) => <option key={m.nom} value={m.nom}>{LIBELLE[m.nom] || m.nom}</option>)}
         </select>
-        {courant && <p className="text-xs mt-2 whitespace-pre-line p-3 rounded-lg" style={{ background: "#F7F2EA", color: "#4A3F37" }}>{courant.corps}</p>}
+        {courant && <p className="text-xs mt-2 whitespace-pre-line p-3 rounded-lg" style={{ background: "#F7F2EA", color: "#4A3F37" }}>{courant.corps.replace("{{1}}", essai.prenom.trim() || "(prénom de la cliente)")}</p>}
         {courant?.bouton && (
           <div className="mt-2">
             <label className="text-xs block mb-1" style={{ color: "#6B5D52" }}>Nom du catalogue (fin de l'adresse du bouton « {courant.bouton.texte} »)</label>
