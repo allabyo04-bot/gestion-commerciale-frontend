@@ -73,10 +73,11 @@ export default function MessagesWhatsappView() {
             : (
               <p className="text-xs mt-1" style={{ color: "#4A3F37" }}>
                 {fmt(anniv.fetes)} cliente(s) fêtent leur anniversaire · {fmt(anniv.joignables)} joignable(s) par WhatsApp · <span style={{ color: "#3F6B4A" }}>{fmt(anniv.envoyes)} message(s) envoyé(s)</span>
+                {anniv.souhaitesAMain ? <> · {fmt(anniv.souhaitesAMain)} déjà souhaité(s) à la main par une caissière</> : null}
                 {anniv.echecs ? <> · <span style={{ color: "#A33B2E" }}>{fmt(anniv.echecs)} échec(s)</span></> : null}
                 {anniv.sansConsentement ? <> · {fmt(anniv.sansConsentement)} sans consentement aux offres</> : null}
                 {anniv.sansNumero ? <> · {fmt(anniv.sansNumero)} sans numéro valide</> : null}
-                {!anniv.apresHeure ? <> · l'envoi part à partir de {anniv.heureDepart} h</> : anniv.joignables > anniv.envoyes + anniv.echecs ? <> · {fmt(anniv.joignables - anniv.envoyes - anniv.echecs)} en cours d'envoi (le logiciel vérifie toutes les 30 minutes)</> : null}
+                {!anniv.apresHeure ? <> · l'envoi part à partir de {anniv.heureDepart} h</> : anniv.joignables > anniv.envoyes + anniv.echecs + (anniv.souhaitesAMain || 0) ? <> · {fmt(anniv.joignables - anniv.envoyes - anniv.echecs - (anniv.souhaitesAMain || 0))} en cours d'envoi (le logiciel vérifie toutes les 30 minutes)</> : null}
               </p>
             )}
         </div>
