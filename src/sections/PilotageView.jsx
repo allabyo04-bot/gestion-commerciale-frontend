@@ -7,7 +7,7 @@ import { ErrorBanner } from "../components/Shared.jsx";
 // comparé au mois précédent et au même mois de l'an dernier. Lecture seule.
 const carte = { background: "#FFFFFF", border: "1px solid #EAE1D2" };
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const LIBELLE = { remerciement_achat: "Remerciement après achat", relance_cliente: "Relance (cliente absente)", catalogue_arrivage: "Catalogue (nouvel arrivage)" };
+const LIBELLE = { remerciement_achat: "Remerciement après achat", relance_cliente: "Relance (cliente absente)", catalogue_arrivage: "Catalogue (ancien texte)", catalogue_arrivage_2: "Catalogue (nouvel arrivage)" };
 const MOIS_COURT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const nomMois = (m) => { const [a, n] = String(m).split("-"); return `${MOIS[Number(n) - 1] || n} ${a}`; };
 const moisCourant = () => new Date().toISOString().slice(0, 7);
