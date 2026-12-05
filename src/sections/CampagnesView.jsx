@@ -17,6 +17,18 @@ export default function CampagnesView() {
   const [options, setOptions] = useState({ marques: [], pointures: [] });
   const [apercu, setApercu] = useState(null);
   const [essais, setEssais] = useState([]);
+  const [cons, setCons] = useState(null);
+  const [consInfo, setConsInfo] = useState("");
+  const [consConfirmer, setConsConfirmer] = useState(null); // "appliquer" | "annuler"
+  const chargerCons = () => api.campagnes.consentementDefaut().then(setCons).catch(() => {});
+  useEffect(() => { chargerCons(); }, []);
+  const confirmerCons = async () => {
+    const action = consConfirmer; setConsConfirmer(null); setError(""); setConsInfo(""); setEnCours(true);
+    try {
+      if (action === "appliquer") { const r = await api.campagnes.consentementDefautAppliquer(); setConsInfo(`${fmt(r.coches)} cliente(s) cochées par défaut pour le catalogue et les offres.`); }
+      else { const r = await api.campagnes.consentementDefautAnnuler(); setConsInfo(`${fmt(r.retires)} consentement(s) par défaut retirés.`); }
+    } catch (e) { setError(e.message); } finally { setEnCours(false); chargerCons(); }
+  };
   const chargerEssais = () => api.campagnes.essais().then(setEssais).catch(() => {});
   useEffect(() => { chargerEssais(); }, []);
   const [campagneId, setCampagneId] = useState("");
@@ -60,6 +72,36 @@ export default function CampagnesView() {
   return (
     <div className="space-y-4">
       <ErrorBanner error={error} onClose={() => setError("")} />
+      <div className="rounded-xl p-4" style={carte}>
+        <p className="text-sm font-medium mb-1">Qui peut recevoir les messages ?</p>
+        {cons && (
+          <>
+            <p className="text-xs" style={{ color: "#4A3F37" }}>
+              {fmt(cons.explicites + cons.defaut)} cliente(s) sur {fmt(cons.total)} peuvent recevoir le catalogue et les offres : {fmt(cons.explicites)} ont donné leur accord, {fmt(cons.defaut)} sont cochées par défaut (clientèle existante).
+              {cons.refus ? ` ${fmt(cons.refus)} ont refusé (STOP) : elles ne sont jamais recochées.` : ""}
+            </p>
+            <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>
+              Cochage par défaut des nouvelles clientes : <b>{cons.actifNouvelles ? "actif" : "inactif"}</b>. Une cliente qui répond STOP est retirée aussitôt.
+            </p>
+            <div className="flex flex-wrap gap-2 mt-3">
+              {cons.aCocher > 0 && <button onClick={() => setConsConfirmer("appliquer")} disabled={enCours} className="px-3 py-2 rounded-lg text-sm font-medium" style={bouton}>Cocher par défaut les {fmt(cons.aCocher)} clientes restantes</button>}
+              {cons.defaut > 0 && <button onClick={() => setConsConfirmer("annuler")} disabled={enCours} className="px-3 py-2 rounded-lg text-sm" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Annuler le cochage par défaut ({fmt(cons.defaut)})</button>}
+            </div>
+            {cons.aCocher > 0 && <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>Ne sont pas cochées : les clientes sans numéro valide ({fmt(cons.sansNumero)}), celles qui ont écrit STOP ou refusé, et les fiches génériques « LPE ».</p>}
+          </>
+        )}
+        {consInfo && <p className="text-sm mt-3" style={{ color: "#3F6B4A" }}>{consInfo}</p>}
+        {consConfirmer && (
+          <div className="mt-3 p-3 rounded-lg text-sm" style={{ background: "#F7F2EA" }}>
+            <p>{consConfirmer === "appliquer" ? `Cocher « catalogue et offres » pour ${fmt(cons.aCocher)} clientes ? Elles pourront recevoir vos messages jusqu'à ce qu'elles répondent STOP. Les nouvelles clientes seront aussi cochées par défaut.` : `Retirer le consentement des ${fmt(cons.defaut)} clientes cochées par défaut ? Celles qui ont donné leur accord elles-mêmes ne sont pas touchées.`}</p>
+            <div className="flex gap-2 mt-2">
+              <button onClick={confirmerCons} className="px-3 py-1.5 rounded-lg text-sm font-medium" style={bouton}>Oui, confirmer</button>
+              <button onClick={() => setConsConfirmer(null)} className="px-3 py-1.5 rounded-lg text-sm" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Non</button>
+            </div>
+          </div>
+        )}
+      </div>
+
       <div className="rounded-xl p-4" style={carte}>
         <p className="text-sm font-medium mb-1">1. Le message</p>
         <select value={modele} onChange={(e) => setModele(e.target.value)} style={selectStyle}>
