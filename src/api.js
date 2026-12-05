@@ -194,6 +194,7 @@ export const api = {
     apercu: (body) => request("/api/campagnes/apercu", { method: "POST", body }),
     essai: (body) => request("/api/campagnes/test", { method: "POST", body }),
     essais: () => request("/api/campagnes/essais"),
+    messages: (p) => request(`/api/campagnes/messages?${new URLSearchParams(Object.fromEntries(Object.entries(p || {}).filter(([, v]) => v))).toString()}`),
     envoyer: (body) => request("/api/campagnes/envoyer", { method: "POST", body }),
   },
   // Reçu de vente en PDF envoyé par WhatsApp (interrupteur « recuWhatsapp »).
