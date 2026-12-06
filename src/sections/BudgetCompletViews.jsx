@@ -104,13 +104,13 @@ function Synthese({ annee, onError }) {
               <thead>
                 <tr style={{ background: "#F1E9DC", color: C.doux }}>
                   <th className="text-left px-4 py-2">Poste</th>
-                  <th className="text-right px-4 py-2">Budget</th>
-                  <th className="text-right px-4 py-2">Réalisé</th>
-                  {mois && <th className="text-right px-4 py-2">Dont {MOIS[mois - 1].toLowerCase()}</th>}
-                  <th className="text-right px-4 py-2">Restant</th>
-                  <th className="text-right px-4 py-2">% réalisé</th>
-                  <th className="text-right px-4 py-2">Poids</th>
-                  <th className="text-center px-4 py-2">Statut</th>
+                  <th className="text-right px-4 py-2 whitespace-nowrap">Budget</th>
+                  <th className="text-right px-4 py-2 whitespace-nowrap">Réalisé</th>
+                  {mois && <th className="text-right px-4 py-2 whitespace-nowrap">Dont {MOIS[mois - 1].toLowerCase()}</th>}
+                  <th className="text-right px-4 py-2 whitespace-nowrap">Restant</th>
+                  <th className="text-right px-4 py-2 whitespace-nowrap">% réalisé</th>
+                  <th className="text-right px-4 py-2 whitespace-nowrap">Poids</th>
+                  <th className="text-center px-4 py-2 whitespace-nowrap">Statut</th>
                 </tr>
               </thead>
               <tbody>
@@ -131,36 +131,36 @@ function Synthese({ annee, onError }) {
               <thead>
                 <tr style={{ background: "#F1E9DC", color: C.doux }}>
                   <th className="text-left px-4 py-2">Mois</th>
-                  <th className="text-right px-4 py-2">Objectif ventes</th>
-                  <th className="text-right px-4 py-2">Produits</th>
-                  <th className="text-right px-4 py-2">% objectif</th>
-                  <th className="text-right px-4 py-2">Charges</th>
-                  <th className="text-right px-4 py-2">Charges / produits</th>
-                  <th className="text-right px-4 py-2">Résultat</th>
+                  <th className="text-right px-4 py-2 whitespace-nowrap">Objectif ventes</th>
+                  <th className="text-right px-4 py-2 whitespace-nowrap">Produits</th>
+                  <th className="text-right px-4 py-2 whitespace-nowrap">% objectif</th>
+                  <th className="text-right px-4 py-2 whitespace-nowrap">Charges</th>
+                  <th className="text-right px-4 py-2 whitespace-nowrap">Charges / produits</th>
+                  <th className="text-right px-4 py-2 whitespace-nowrap">Résultat</th>
                 </tr>
               </thead>
               <tbody>
                 {etat.serie.map((l) => (
                   <tr key={l.mois} style={{ borderTop: "1px solid #EFE7D9", background: mois && Number(mois) === l.mois ? "#FBF3EC" : undefined }}>
                     <td className="px-4 py-2">{l.nom}</td>
-                    <td className="text-right px-4 py-2">{l.objectif ? `${fmt(l.objectif)} F` : "—"}</td>
-                    <td className="text-right px-4 py-2">{fmt(l.produits)} F</td>
-                    <td className="text-right px-4 py-2">{pc(l.avancement)}</td>
-                    <td className="text-right px-4 py-2">{fmt(l.charges)} F</td>
-                    <td className="text-right px-4 py-2">{pc(l.ratioCharges)}</td>
-                    <td className="text-right px-4 py-2" style={{ color: l.resultat >= 0 ? "#3F6B4A" : "#B04A3B" }}>{fmt(l.resultat)} F</td>
+                    <td className="text-right px-4 py-2 whitespace-nowrap">{l.objectif ? `${fmt(l.objectif)} F` : "—"}</td>
+                    <td className="text-right px-4 py-2 whitespace-nowrap">{fmt(l.produits)} F</td>
+                    <td className="text-right px-4 py-2 whitespace-nowrap">{pc(l.avancement)}</td>
+                    <td className="text-right px-4 py-2 whitespace-nowrap">{fmt(l.charges)} F</td>
+                    <td className="text-right px-4 py-2 whitespace-nowrap">{pc(l.ratioCharges)}</td>
+                    <td className="text-right px-4 py-2 whitespace-nowrap" style={{ color: l.resultat >= 0 ? "#3F6B4A" : "#B04A3B" }}>{fmt(l.resultat)} F</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr style={{ borderTop: "2px solid #2B2320", fontWeight: 600 }}>
                   <td className="px-4 py-2">{mois ? MOIS[mois - 1] : "Cumul"}</td>
-                  <td className="text-right px-4 py-2">{fmt(etat.periode.objectif)} F</td>
-                  <td className="text-right px-4 py-2">{fmt(etat.periode.produits)} F</td>
-                  <td className="text-right px-4 py-2">{pc(etat.periode.avancement)}</td>
-                  <td className="text-right px-4 py-2">{fmt(etat.periode.charges)} F</td>
-                  <td className="text-right px-4 py-2">{pc(etat.periode.ratioCharges)}</td>
-                  <td className="text-right px-4 py-2" style={{ color: etat.periode.resultat >= 0 ? "#3F6B4A" : "#B04A3B" }}>{fmt(etat.periode.resultat)} F</td>
+                  <td className="text-right px-4 py-2 whitespace-nowrap">{fmt(etat.periode.objectif)} F</td>
+                  <td className="text-right px-4 py-2 whitespace-nowrap">{fmt(etat.periode.produits)} F</td>
+                  <td className="text-right px-4 py-2 whitespace-nowrap">{pc(etat.periode.avancement)}</td>
+                  <td className="text-right px-4 py-2 whitespace-nowrap">{fmt(etat.periode.charges)} F</td>
+                  <td className="text-right px-4 py-2 whitespace-nowrap">{pc(etat.periode.ratioCharges)}</td>
+                  <td className="text-right px-4 py-2 whitespace-nowrap" style={{ color: etat.periode.resultat >= 0 ? "#3F6B4A" : "#B04A3B" }}>{fmt(etat.periode.resultat)} F</td>
                 </tr>
               </tfoot>
             </table>
@@ -182,29 +182,29 @@ function LigneCategorie({ c, mois }) {
     <>
       <tr style={{ borderTop: "1px solid #EFE7D9", cursor: aDesSous ? "pointer" : "default" }} onClick={() => aDesSous && setOuvert(!ouvert)}>
         <td className="px-4 py-2 font-medium">{aDesSous ? (ouvert ? "▾ " : "▸ ") : ""}{c.nom}</td>
-        <td className="text-right px-4 py-2">{fmt(c.budget)} F</td>
-        <td className="text-right px-4 py-2">{fmt(c.realise)} F</td>
-        {mois && <td className="text-right px-4 py-2">{fmt(c.realiseMois || 0)} F</td>}
-        <td className="text-right px-4 py-2" style={{ color: c.restant >= 0 ? "#3F6B4A" : "#B04A3B" }}>{fmt(c.restant)} F</td>
-        <td className="text-right px-4 py-2">{pc(c.pourcentage)}</td>
-        <td className="text-right px-4 py-2">
+        <td className="text-right px-4 py-2 whitespace-nowrap">{fmt(c.budget)} F</td>
+        <td className="text-right px-4 py-2 whitespace-nowrap">{fmt(c.realise)} F</td>
+        {mois && <td className="text-right px-4 py-2 whitespace-nowrap">{fmt(c.realiseMois || 0)} F</td>}
+        <td className="text-right px-4 py-2 whitespace-nowrap" style={{ color: c.restant >= 0 ? "#3F6B4A" : "#B04A3B" }}>{fmt(c.restant)} F</td>
+        <td className="text-right px-4 py-2 whitespace-nowrap">{pc(c.pourcentage)}</td>
+        <td className="text-right px-4 py-2 whitespace-nowrap">
           <span className="inline-flex items-center gap-2 justify-end">
             <span className="inline-block h-1.5 rounded-full" style={{ width: Math.max(2, Math.round((c.poids || 0) * 0.6)), background: C.accent }} />
             {pc(c.poids)}
           </span>
         </td>
-        <td className="px-4 py-2 text-center">{pastille(c.statut)}</td>
+        <td className="px-4 py-2 text-center whitespace-nowrap">{pastille(c.statut)}</td>
       </tr>
       {ouvert && c.sousCategories.map((s) => (
         <tr key={s.id || "sans"} style={{ borderTop: "1px solid #F5EFE4", background: "#FBF8F2", color: C.doux }}>
           <td className="px-4 py-1.5 pl-8">{s.nom}</td>
-          <td className="text-right px-4 py-1.5">{fmt(s.budget)} F</td>
-          <td className="text-right px-4 py-1.5">{fmt(s.realise)} F</td>
+          <td className="text-right px-4 py-1.5 whitespace-nowrap">{fmt(s.budget)} F</td>
+          <td className="text-right px-4 py-1.5 whitespace-nowrap">{fmt(s.realise)} F</td>
           {mois && <td />}
-          <td className="text-right px-4 py-1.5">{fmt(s.restant)} F</td>
-          <td className="text-right px-4 py-1.5">{pc(s.pourcentage)}</td>
+          <td className="text-right px-4 py-1.5 whitespace-nowrap">{fmt(s.restant)} F</td>
+          <td className="text-right px-4 py-1.5 whitespace-nowrap">{pc(s.pourcentage)}</td>
           <td />
-          <td className="px-4 py-1.5 text-center">{pastille(s.statut)}</td>
+          <td className="px-4 py-1.5 text-center whitespace-nowrap">{pastille(s.statut)}</td>
         </tr>
       ))}
     </>
@@ -279,7 +279,7 @@ function BudgetParPoste({ annee, onError }) {
       </p>
       <div className="rounded-2xl overflow-x-auto" style={cadre}>
         <table className="w-full text-sm">
-          <thead><tr style={{ background: "#F1E9DC", color: C.doux }}><th className="text-left px-4 py-2">Poste</th><th className="text-right px-4 py-2">Budget {annee} (F CFA)</th></tr></thead>
+          <thead><tr style={{ background: "#F1E9DC", color: C.doux }}><th className="text-left px-4 py-2">Poste</th><th className="text-right px-4 py-2 whitespace-nowrap">Budget {annee} (F CFA)</th></tr></thead>
           <tbody>
             {categories.map((c) => {
               const subs = sousCats.filter((s) => s.categorieId === c.id);
@@ -287,7 +287,7 @@ function BudgetParPoste({ annee, onError }) {
               return [
                 <tr key={c.id} style={{ borderTop: "1px solid #EFE7D9" }}>
                   <td className="px-4 py-2 font-medium">{c.nom}</td>
-                  <td className="text-right px-4 py-2">
+                  <td className="text-right px-4 py-2 whitespace-nowrap">
                     <ChampMontant valeur={montant(c.id)} onSave={enregistrer(c.id)} onError={onError} />
                     {subs.length > 0 && <span className="text-xs ml-2" style={{ color: C.doux }}>+ {fmt(sommeSubs)} F en sous-catégories</span>}
                   </td>
@@ -295,13 +295,13 @@ function BudgetParPoste({ annee, onError }) {
                 ...subs.map((s) => (
                   <tr key={s.id} style={{ borderTop: "1px solid #F5EFE4", background: "#FBF8F2" }}>
                     <td className="px-4 py-1.5 pl-8" style={{ color: C.doux }}>{s.nom}</td>
-                    <td className="text-right px-4 py-1.5"><ChampMontant valeur={montant(c.id, s.id)} onSave={enregistrer(c.id, s.id)} onError={onError} /></td>
+                    <td className="text-right px-4 py-1.5 whitespace-nowrap"><ChampMontant valeur={montant(c.id, s.id)} onSave={enregistrer(c.id, s.id)} onError={onError} /></td>
                   </tr>
                 )),
               ];
             })}
           </tbody>
-          <tfoot><tr style={{ borderTop: "2px solid #2B2320", fontWeight: 600 }}><td className="px-4 py-2">Total {boutique}</td><td className="text-right px-4 py-2">{fmt(total)} F</td></tr></tfoot>
+          <tfoot><tr style={{ borderTop: "2px solid #2B2320", fontWeight: 600 }}><td className="px-4 py-2">Total {boutique}</td><td className="text-right px-4 py-2 whitespace-nowrap">{fmt(total)} F</td></tr></tfoot>
         </table>
       </div>
     </div>
@@ -340,7 +340,7 @@ function Objectifs({ annee, onError }) {
           <thead>
             <tr style={{ background: "#F1E9DC", color: C.doux }}>
               <th className="text-left px-4 py-2">Mois</th>
-              {BOUTIQUES.map((b) => <th key={b} className="text-right px-4 py-2">{b}</th>)}
+              {BOUTIQUES.map((b) => <th key={b} className="text-right px-4 py-2 whitespace-nowrap">{b}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -348,7 +348,7 @@ function Objectifs({ annee, onError }) {
               <tr key={nom} style={{ borderTop: "1px solid #EFE7D9" }}>
                 <td className="px-4 py-2">{nom}</td>
                 {BOUTIQUES.map((b) => (
-                  <td key={b} className="text-right px-4 py-1.5">
+                  <td key={b} className="text-right px-4 py-1.5 whitespace-nowrap">
                     <ChampMontant valeur={val(i + 1, b)} onError={onError}
                       onSave={async (n) => { await api.budgetComplet.objectifs.set({ annee, mois: i + 1, boutique: b, montant: n }); await charger(); }} />
                   </td>
@@ -359,7 +359,7 @@ function Objectifs({ annee, onError }) {
           <tfoot>
             <tr style={{ borderTop: "2px solid #2B2320", fontWeight: 600 }}>
               <td className="px-4 py-2">Total {annee}</td>
-              {BOUTIQUES.map((b) => <td key={b} className="text-right px-4 py-2">{fmt(total(b))} F</td>)}
+              {BOUTIQUES.map((b) => <td key={b} className="text-right px-4 py-2 whitespace-nowrap">{fmt(total(b))} F</td>)}
             </tr>
           </tfoot>
         </table>
