@@ -56,17 +56,30 @@ export function FichesIncompletes() {
   const [dateFin, setDateFin] = useState(jourIso(new Date()));
   const [boutique, setBoutique] = useState("");
   const { d, error, setError, valide } = useEtat(api.etatsClientes.fichesIncompletes, dateDebut, dateFin, boutique);
+  const [aujourdhuiSeul, setAujourdhuiSeul] = useState(false);
+  const jourLocal = (v) => new Date(v).toLocaleDateString("fr-CA"); // AAAA-MM-JJ, à l'heure de la boutique
+  const auj = new Date().toLocaleDateString("fr-CA");
+  const aCompleter = d ? (aujourdhuiSeul ? d.aCompleter.filter((l) => l.creeLe && jourLocal(l.creeLe) === auj) : d.aCompleter) : [];
+  const parCaissiere = {};
+  for (const l of aCompleter) { const k = l.creePar || "Inconnue"; parCaissiere[k] = (parCaissiere[k] || 0) + 1; }
   return (
     <div>
       <Filtres {...{ dateDebut, setDateDebut, dateFin, setDateFin, boutique, setBoutique }} />
+      <div className="mb-4">
+        <button onClick={() => setAujourdhuiSeul((v) => !v)} className="px-3 py-2 rounded-lg text-sm font-medium" style={aujourdhuiSeul ? { background: "#8C3B2E", color: "#fff" } : { background: "#fff", color: "#4A3F37", border: "1px solid #EAE1D2" }}>
+          {aujourdhuiSeul ? "✓ Créées aujourd'hui seulement" : "Créées aujourd'hui"}
+        </button>
+        <span className="text-xs ml-3" style={{ color: "#6B5D52" }}>Affiche seulement les fiches incomplètes créées ce jour, pour que les caissières les complètent avant de partir.</span>
+      </div>
       {!valide && <p className="text-xs mb-3" style={{ color: "#B04A3B" }}>Choisis deux dates, la première avant la seconde.</p>}
       <ErrorBanner error={error} onClose={() => setError("")} />
       {d && (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3"><Chiffre titre="Fiches à compléter" valeur={d.aCompleter.length} /><Chiffre titre="Fiches complétées sur la période" valeur={d.completees.length} /></div>
+          <div className="grid grid-cols-2 gap-3"><Chiffre titre={aujourdhuiSeul ? "Fiches à compléter (créées aujourd'hui)" : "Fiches à compléter"} valeur={aCompleter.length} /><Chiffre titre="Fiches complétées sur la période" valeur={d.completees.length} /></div>
           <div className="rounded-xl p-4" style={carte}>
             <p className="text-sm font-medium mb-2">À compléter</p>
-            <Tableau vide="Toutes les fiches sont complètes." lignes={d.aCompleter} colonnes={[
+            {aujourdhuiSeul && Object.keys(parCaissiere).length > 0 && <p className="text-xs mb-2" style={{ color: "#6B5D52" }}>Par caissière : {Object.entries(parCaissiere).map(([k, n]) => `${k} (${n})`).join(" · ")}</p>}
+            <Tableau vide={aujourdhuiSeul ? "Aucune fiche incomplète créée aujourd'hui." : "Toutes les fiches sont complètes."} lignes={aCompleter} colonnes={[
               { titre: "Cliente", valeur: (l) => l.nomPrenoms }, { titre: "Téléphone", valeur: (l) => l.telephone || "—" },
               { titre: "Il manque", valeur: (l) => l.manques.join(", ") }, { titre: "Créée le", valeur: (l) => dateFr(l.creeLe) }, { titre: "Par", valeur: (l) => l.creePar || "—" }]} />
           </div>
