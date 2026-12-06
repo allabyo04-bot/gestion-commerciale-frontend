@@ -77,9 +77,9 @@ function Synthese({ annee, onError }) {
             <Carte titre="Recettes (ventes)" ligne1={`${fmt(etat.recettes.realiseCumul)} F réalisés`} ligne2={`Objectif année : ${fmt(etat.recettes.objectifAnnuel)} F`} avancement={etat.balance.avancementRecettes} />
             <Carte titre="Dépenses" ligne1={`${fmt(etat.depenses.realiseCumul)} F réalisés`} ligne2={`Budget année : ${fmt(etat.depenses.budgetAnnuel)} F`} avancement={etat.depenses.pourcentage} inverse />
             <div className="rounded-2xl p-4" style={cadre}>
-              <p className="text-xs font-mono uppercase tracking-wide mb-1" style={{ color: C.doux }}>Résultat net</p>
+              <p className="text-xs font-mono uppercase tracking-wide mb-1" style={{ color: C.doux }}>Ventes moins dépenses</p>
               <p className="font-display text-xl font-semibold" style={{ color: etat.balance.resultatRealise >= 0 ? "#3F6B4A" : "#B04A3B" }}>{fmt(etat.balance.resultatRealise)} F</p>
-              <p className="text-xs mt-1" style={{ color: C.doux }}>Réalisé à ce jour. Prévu sur l'année : {fmt(etat.balance.resultatPrevu)} F</p>
+              <p className="text-xs mt-1" style={{ color: C.doux }}>Réalisé à ce jour. Prévu sur l'année : {fmt(etat.balance.resultatPrevu)} F. Ce n'est pas le bénéfice : le coût d'achat des articles vendus n'est pas déduit.</p>
             </div>
           </div>
 
@@ -136,7 +136,7 @@ function Synthese({ annee, onError }) {
                   <th className="text-right px-4 py-2 whitespace-nowrap">% objectif</th>
                   <th className="text-right px-4 py-2 whitespace-nowrap">Charges</th>
                   <th className="text-right px-4 py-2 whitespace-nowrap">Charges / produits</th>
-                  <th className="text-right px-4 py-2 whitespace-nowrap">Résultat</th>
+                  <th className="text-right px-4 py-2 whitespace-nowrap">Ventes − dépenses</th>
                 </tr>
               </thead>
               <tbody>
