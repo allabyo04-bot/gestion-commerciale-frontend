@@ -151,6 +151,7 @@ export function NouvellesClientes() {
             <Chiffre titre="Nouvelles clientes" valeur={d.total} />
             {Object.entries(d.parBoutique).map(([b, n]) => <Chiffre key={b} titre={b} valeur={n} />)}
           </div>
+          {d.reprises > 0 && !boutique && <p className="text-xs" style={{ color: "#6B5D52" }}>{fmt(d.reprises)} fiche(s) créée(s) sur la période sans caissière (reprise des anciennes livraisons, imports) ne sont pas comptées ici.</p>}
           {d.parCanal && Object.keys(d.parCanal).length > 0 && (
             <div className="rounded-xl p-4" style={carte}>
               <p className="text-sm font-medium mb-2">Par canal (comment elles nous ont connus)</p>
