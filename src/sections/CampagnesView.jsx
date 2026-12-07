@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { api } from "../api.js";
 import { fmt } from "../constants.js";
 import { ErrorBanner, selectStyle } from "../components/Shared.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 
 // Campagnes WhatsApp (administratrice, interrupteur « campagnes ») : choisir un modèle approuvé et un public, voir combien de
 // clientes seront touchées, faire un essai sur son propre numéro, puis envoyer par paquets avec le suivi (remis, lus, échecs).
@@ -10,6 +11,10 @@ const bouton = { background: "#8C3B2E", color: "#FBF3EC" };
 const LIBELLE = { remerciement_achat: "Remerciement après achat", relance_cliente: "Relance (ancien modèle, sans STOP)", relance_cliente_2: "Relance (cliente absente)", catalogue_arrivage: "Catalogue (ancien texte)", catalogue_arrivage_2: "Catalogue (nouvel arrivage)", anniversaire_cliente: "Anniversaire (envoi automatique)" };
 
 export default function CampagnesView() {
+  const { fonctions } = useAuth();
+  const contactsOk = !!fonctions?.contactsPotentiels;
+  const [pub, setPub] = useState("clientes"); // clientes | contacts | tous
+  const [boutiqueContacts, setBoutiqueContacts] = useState("");
   const [modeles, setModeles] = useState([]);
   const [modele, setModele] = useState("");
   const [lien, setLien] = useState("CATALOGUE_OH-MY-SANDALS/");
@@ -40,18 +45,18 @@ export default function CampagnesView() {
   const [confirmer, setConfirmer] = useState(false);
   const [liste, setListe] = useState([]);
 
-  const filtres = () => Object.fromEntries(Object.entries(f).filter(([, v]) => v));
+  const filtres = () => Object.fromEntries(Object.entries({ ...f, ...(pub !== "clientes" ? { boutiqueContacts } : {}) }).filter(([, v]) => v));
   const chargerListe = useCallback(() => { api.campagnes.liste().then(setListe).catch(() => {}); }, []);
   useEffect(() => {
     api.campagnes.modeles().then((m) => { setModeles(m); if (m[0]) setModele(m[0].nom); }).catch((e) => setError(e.message));
     api.analyses.habitudesClientes({}).then((d) => setOptions({ marques: d.marquesDispo || [], pointures: d.pointuresDispo || [] })).catch(() => {});
     chargerListe();
   }, [chargerListe]);
-  useEffect(() => { setApercu(null); setCampagneId(""); setInfo(""); }, [modele, lien, f.dateDebut, f.dateFin, f.boutique, f.marque, f.pointure, f.inactifDepuisMois]);
+  useEffect(() => { setApercu(null); setCampagneId(""); setInfo(""); }, [modele, lien, f.dateDebut, f.dateFin, f.boutique, f.marque, f.pointure, f.inactifDepuisMois, pub, boutiqueContacts]);
 
   const calculer = async (id = campagneId) => {
     setError(""); setEnCours(true);
-    try { setApercu(await api.campagnes.apercu({ modele, lien, filtres: filtres(), campagneId: id || undefined })); } catch (e) { setError(e.message); } finally { setEnCours(false); }
+    try { setApercu(await api.campagnes.apercu({ modele, lien, public: pub, filtres: filtres(), campagneId: id || undefined })); } catch (e) { setError(e.message); } finally { setEnCours(false); }
   };
   const envoyerEssai = async () => {
     setError(""); setInfo(""); setEnCours(true);
@@ -60,9 +65,9 @@ export default function CampagnesView() {
   const envoyer = async () => {
     setConfirmer(false); setError(""); setInfo(""); setEnCours(true);
     try {
-      const r = await api.campagnes.envoyer({ modele, lien, filtres: filtres(), limite: Number(limite) || 50, campagneId: campagneId || undefined });
+      const r = await api.campagnes.envoyer({ modele, lien, public: pub, filtres: filtres(), limite: Number(limite) || 50, campagneId: campagneId || undefined });
       setCampagneId(r.campagneId);
-      setInfo(`${fmt(r.envoyes)} message(s) envoyé(s)${r.echecs ? `, ${fmt(r.echecs)} échec(s)` : ""}. Il en reste ${fmt(r.restants)} à envoyer.`);
+      setInfo(`${fmt(r.envoyes)} message(s) envoyé(s)${r.echecs ? `, ${fmt(r.echecs)} échec(s)` : ""}. Il en reste ${fmt(r.restants)} à envoyer.${r.interrompu ? " WhatsApp a demandé de ralentir : le paquet s'est arrêté, relance dans quelques minutes." : ""}`);
       chargerListe();
       await calculer(r.campagneId);
     } catch (e) { setError(e.message); } finally { setEnCours(false); }
@@ -120,6 +125,18 @@ export default function CampagnesView() {
       </div>
 
       <div className="rounded-xl p-4" style={carte}>
+        {contactsOk && (
+          <div className="mb-3">
+            <p className="text-sm font-medium mb-1">Public</p>
+            <div className="flex flex-wrap gap-2 items-center">
+              {[["clientes", "Clientes"], ["contacts", "Contacts potentiels"], ["tous", "Les deux"]].map(([id, label]) => (
+                <button key={id} onClick={() => setPub(id)} className="px-3 py-1.5 rounded-full text-xs font-medium" style={pub === id ? bouton : { border: "1px solid #DDD3C4", color: "#6B5D52" }}>{label}</button>
+              ))}
+              {pub !== "clientes" && <label className="text-xs ml-2">Boutique des contacts <select value={boutiqueContacts} onChange={(e) => setBoutiqueContacts(e.target.value)} style={selectStyle}><option value="">Toutes</option><option value="ANGRE">Angré</option><option value="KOUMASSI">Koumassi</option><option value="LES_DEUX">Les deux boutiques</option></select></label>}
+            </div>
+            {pub !== "clientes" && <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Les contacts potentiels sont des personnes qui ont écrit à la boutique sans être dans la base clientes. Les critères d'achat ci-dessous ne concernent que les clientes. Pour protéger le compte WhatsApp, le nombre de contacts potentiels est limité chaque jour.</p>}
+          </div>
+        )}
         <p className="text-sm font-medium mb-2">2. Les clientes visées <span className="font-normal text-xs" style={{ color: "#6B5D52" }}>(seules celles qui ont consenti aux offres sont contactées)</span></p>
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <label className="text-xs">Achats du<br /><input type="date" value={f.dateDebut} onChange={(e) => setF({ ...f, dateDebut: e.target.value })} style={selectStyle} /></label>
@@ -132,7 +149,9 @@ export default function CampagnesView() {
         <button onClick={() => calculer()} disabled={enCours || !modele} className="mt-3 px-4 py-2 rounded-lg text-sm font-medium" style={{ ...bouton, opacity: enCours ? 0.6 : 1 }}>Calculer combien de clientes seront touchées</button>
         {apercu && (
           <div className="mt-3 text-sm space-y-1">
-            <p>{fmt(apercu.cibles)} cliente(s) correspondent aux critères, dont <b>{fmt(apercu.consentantes)}</b> ont consenti aux offres.</p>
+            {apercu.public === "contacts" ? <p>{fmt(apercu.cibles)} contact(s) potentiel(s) enregistré(s){apercu.contactsDevenusClientes ? `, dont ${fmt(apercu.contactsDevenusClientes)} sont devenues clientes (ignorés)` : ""}.</p>
+              : <p>{fmt(apercu.public === "tous" ? apercu.cibles : apercu.cibles)} {apercu.public === "tous" ? "destinataire(s) possible(s) (clientes + contacts)" : "cliente(s) correspondent aux critères"}, dont <b>{fmt(apercu.consentantes)}</b> {apercu.public === "tous" ? "clientes consentantes ou contacts" : "ont consenti aux offres"}.</p>}
+            {apercu.public && apercu.public !== "clientes" && <p>Dont à envoyer : <b>{fmt(apercu.clientesAEnvoyer)}</b> cliente(s) et <b>{fmt(apercu.contactsAEnvoyer)}</b> contact(s) potentiel(s). Contacts potentiels autorisés aujourd'hui : {fmt(apercu.resteContactsAujourdhui)} sur {fmt(apercu.plafondContactsJour)}.</p>}
             <p>{fmt(apercu.avecNumero)} ont un numéro valide{apercu.dejaContactees ? `, ${fmt(apercu.dejaContactees)} ont déjà reçu ce message récemment (elles sont ignorées)` : ""}.</p>
             <p>À envoyer : <b>{fmt(apercu.aEnvoyer)}</b>. Maximum autorisé aujourd'hui : {fmt(apercu.resteAujourdhui)} (déjà {fmt(apercu.envoyesAujourdhui)} sur {fmt(apercu.plafondJour)}).</p>
             {apercu.exemple && <p className="text-xs whitespace-pre-line p-3 rounded-lg mt-2" style={{ background: "#F7F2EA", color: "#4A3F37" }}><b>Exemple pour {apercu.exemple.prenom} :</b>{"\n"}{apercu.exemple.message}</p>}

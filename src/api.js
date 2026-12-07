@@ -188,6 +188,19 @@ export const api = {
     importer: (body) => request("/api/site/classement/import", { method: "POST", body }),
   },
   // Campagnes WhatsApp (interrupteur « campagnes »).
+  contactsPotentiels: {
+    resume: () => request("/api/contacts-potentiels/resume"),
+    liste: (p) => request(`/api/contacts-potentiels?${new URLSearchParams(Object.entries(p || {}).filter(([, v]) => v)).toString()}`),
+    retirer: (id) => request(`/api/contacts-potentiels/${id}`, { method: "DELETE" }),
+    importer: async (fichier, simulation) => {
+      const fd = new FormData(); fd.append("fichier", fichier);
+      const token = localStorage.getItem("gc_token");
+      const res = await fetch(`${API_URL}/api/contacts-potentiels/importer${simulation ? "?simulation=1" : ""}`, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: fd });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || `Erreur ${res.status}`);
+      return data;
+    },
+  },
   campagnes: {
     modeles: () => request("/api/campagnes/modeles"),
     liste: () => request("/api/campagnes"),
