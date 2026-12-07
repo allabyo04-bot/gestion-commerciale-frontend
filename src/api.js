@@ -213,6 +213,16 @@ export const api = {
     anniversairesDuJour: () => request("/api/campagnes/anniversaires-du-jour"),
     messages: (p) => request(`/api/campagnes/messages?${new URLSearchParams(Object.fromEntries(Object.entries(p || {}).filter(([, v]) => v))).toString()}`),
     envoyer: (body) => request("/api/campagnes/envoyer", { method: "POST", body }),
+    pdfs: () => request("/api/campagnes/pdf"),
+    pdfSupprimer: (id) => request(`/api/campagnes/pdf/${id}`, { method: "DELETE" }),
+    pdfTeleverser: async (fichier, nom) => {
+      const fd = new FormData(); fd.append("fichier", fichier); if (nom) fd.append("nom", nom);
+      const token = localStorage.getItem("gc_token");
+      const res = await fetch(`${API_URL}/api/campagnes/pdf`, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: fd });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || `Erreur ${res.status}`);
+      return data;
+    },
   },
   // Reçu de vente en PDF envoyé par WhatsApp (interrupteur « recuWhatsapp »).
   recuWhatsapp: {

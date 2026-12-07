@@ -8,11 +8,18 @@ import { useAuth } from "../context/AuthContext.jsx";
 // clientes seront touchées, faire un essai sur son propre numéro, puis envoyer par paquets avec le suivi (remis, lus, échecs).
 const carte = { background: "#FFFFFF", border: "1px solid #EAE1D2" };
 const bouton = { background: "#8C3B2E", color: "#FBF3EC" };
-const LIBELLE = { remerciement_achat: "Remerciement après achat", relance_cliente: "Relance (ancien modèle, sans STOP)", relance_cliente_2: "Relance (cliente absente)", catalogue_arrivage: "Catalogue (ancien texte)", catalogue_arrivage_2: "Catalogue (nouvel arrivage)", anniversaire_cliente: "Anniversaire (envoi automatique)" };
+const LIBELLE = { remerciement_achat: "Remerciement après achat", relance_cliente: "Relance (ancien modèle, sans STOP)", relance_cliente_2: "Relance (cliente absente)", catalogue_arrivage: "Catalogue (ancien texte)", catalogue_arrivage_2: "Catalogue (nouvel arrivage)", catalogue_pdf: "Catalogue en PDF (pièce jointe)", anniversaire_cliente: "Anniversaire (envoi automatique)" };
 
 export default function CampagnesView() {
   const { fonctions } = useAuth();
   const contactsOk = !!fonctions?.contactsPotentiels;
+  const [pdfs, setPdfs] = useState([]); // catalogues PDF déjà confiés à WhatsApp
+  const [pdfMaxMo, setPdfMaxMo] = useState(64);
+  const [pdfId, setPdfId] = useState("");
+  const [pdfFichier, setPdfFichier] = useState(null);
+  const [pdfNom, setPdfNom] = useState("");
+  const chargerPdfs = useCallback(() => { api.campagnes.pdfs().then((r) => { setPdfs(r.pdfs); setPdfMaxMo(r.maxMo); }).catch(() => {}); }, []);
+  useEffect(() => { chargerPdfs(); }, [chargerPdfs]);
   const [pub, setPub] = useState("clientes"); // clientes | contacts | tous
   const [boutiqueContacts, setBoutiqueContacts] = useState("");
   const [modeles, setModeles] = useState([]);
@@ -45,6 +52,7 @@ export default function CampagnesView() {
   const [confirmer, setConfirmer] = useState(false);
   const [liste, setListe] = useState([]);
 
+  const lienDe = () => (modeles.find((m) => m.nom === modele)?.entete ? pdfId : lien);
   const filtres = () => Object.fromEntries(Object.entries({ ...f, ...(pub !== "clientes" ? { boutiqueContacts } : {}) }).filter(([, v]) => v));
   const chargerListe = useCallback(() => { api.campagnes.liste().then(setListe).catch(() => {}); }, []);
   useEffect(() => {
@@ -52,20 +60,32 @@ export default function CampagnesView() {
     api.analyses.habitudesClientes({}).then((d) => setOptions({ marques: d.marquesDispo || [], pointures: d.pointuresDispo || [] })).catch(() => {});
     chargerListe();
   }, [chargerListe]);
-  useEffect(() => { setApercu(null); setCampagneId(""); setInfo(""); }, [modele, lien, f.dateDebut, f.dateFin, f.boutique, f.marque, f.pointure, f.inactifDepuisMois, pub, boutiqueContacts]);
+  useEffect(() => { setApercu(null); setCampagneId(""); setInfo(""); }, [modele, lien, pdfId, f.dateDebut, f.dateFin, f.boutique, f.marque, f.pointure, f.inactifDepuisMois, pub, boutiqueContacts]);
 
   const calculer = async (id = campagneId) => {
     setError(""); setEnCours(true);
-    try { setApercu(await api.campagnes.apercu({ modele, lien, public: pub, filtres: filtres(), campagneId: id || undefined })); } catch (e) { setError(e.message); } finally { setEnCours(false); }
+    try { setApercu(await api.campagnes.apercu({ modele, lien: lienDe(), public: pub, filtres: filtres(), campagneId: id || undefined })); } catch (e) { setError(e.message); } finally { setEnCours(false); }
+  };
+  const televerserPdf = async () => {
+    setError(""); setInfo(""); setEnCours(true);
+    try {
+      const r = await api.campagnes.pdfTeleverser(pdfFichier, pdfNom.trim());
+      setPdfFichier(null); setPdfNom(""); setPdfId(r.id); chargerPdfs();
+      setInfo("Catalogue PDF confié à WhatsApp. Il est valable 29 jours : au-delà, il faut le téléverser de nouveau.");
+    } catch (e) { setError(e.message); } finally { setEnCours(false); }
+  };
+  const supprimerPdf = async (id) => {
+    if (!window.confirm("Retirer ce catalogue PDF de la liste ?")) return;
+    try { await api.campagnes.pdfSupprimer(id); if (pdfId === id) setPdfId(""); chargerPdfs(); } catch (e) { setError(e.message); }
   };
   const envoyerEssai = async () => {
     setError(""); setInfo(""); setEnCours(true);
-    try { await api.campagnes.essai({ modele, lien, telephone: essai.telephone, prenom: essai.prenom }); setInfo("Message d'essai envoyé. Vérifie ton téléphone."); } catch (e) { setError(e.message); } finally { setEnCours(false); chargerEssais(); }
+    try { await api.campagnes.essai({ modele, lien: lienDe(), telephone: essai.telephone, prenom: essai.prenom }); setInfo("Message d'essai envoyé. Vérifie ton téléphone."); } catch (e) { setError(e.message); } finally { setEnCours(false); chargerEssais(); }
   };
   const envoyer = async () => {
     setConfirmer(false); setError(""); setInfo(""); setEnCours(true);
     try {
-      const r = await api.campagnes.envoyer({ modele, lien, public: pub, filtres: filtres(), limite: Number(limite) || 50, campagneId: campagneId || undefined });
+      const r = await api.campagnes.envoyer({ modele, lien: lienDe(), public: pub, filtres: filtres(), limite: Number(limite) || 50, campagneId: campagneId || undefined });
       setCampagneId(r.campagneId);
       setInfo(`${fmt(r.envoyes)} message(s) envoyé(s)${r.echecs ? `, ${fmt(r.echecs)} échec(s)` : ""}. Il en reste ${fmt(r.restants)} à envoyer.${r.interrompu ? " WhatsApp a demandé de ralentir : le paquet s'est arrêté, relance dans quelques minutes." : ""}`);
       chargerListe();
@@ -114,6 +134,24 @@ export default function CampagnesView() {
         </select>
         {courant?.nom === "anniversaire_cliente" && <p className="text-xs mt-2" style={{ color: "#8C3B2E" }}>Ce message part tout seul le jour de l'anniversaire (interrupteur « anniversaires », réservé à Phil). Ici, tu peux seulement l'essayer sur ton numéro (étape 3, « Envoyer un essai »).</p>}
         {courant && <p className="text-xs mt-2 whitespace-pre-line p-3 rounded-lg" style={{ background: "#F7F2EA", color: "#4A3F37" }}>{courant.corps.replace("{{1}}", essai.prenom.trim() || "(prénom de la cliente)")}</p>}
+        {courant?.entete === "DOCUMENT" && (
+          <div className="mt-2 p-3 rounded-lg" style={{ border: "1px solid #EAE1D2" }}>
+            <label className="text-xs block mb-1" style={{ color: "#6B5D52" }}>Catalogue PDF à joindre au message</label>
+            <select value={pdfId} onChange={(e) => setPdfId(e.target.value)} style={selectStyle}>
+              <option value="">— Choisir un catalogue déjà téléversé —</option>
+              {pdfs.map((p) => <option key={p.id} value={p.id} disabled={p.expire}>{p.nom} ({(p.taille / 1048576).toFixed(1)} Mo{p.expire ? ", expiré" : `, valable jusqu'au ${new Date(p.expireLe).toLocaleDateString("fr-FR")}`})</option>)}
+            </select>
+            {pdfId && <button onClick={() => supprimerPdf(pdfId)} className="ml-3 text-xs underline" style={{ color: "#A33B2E" }}>Retirer de la liste</button>}
+            <p className="text-xs mt-3 mb-1" style={{ color: "#6B5D52" }}>Ou téléverser un nouveau PDF (maximum {pdfMaxMo} Mo ; au-dessus de 16 Mo, il s'ouvre lentement sur un téléphone) :</p>
+            <div className="flex flex-wrap items-end gap-3 text-xs">
+              <input type="file" accept="application/pdf,.pdf" onChange={(e) => { const f = e.target.files?.[0] || null; setPdfFichier(f); if (f && !pdfNom) setPdfNom(f.name.replace(/\.pdf$/i, "")); }} className="text-sm" />
+              <label>Nom affiché<br /><input value={pdfNom} onChange={(e) => setPdfNom(e.target.value)} placeholder="Catalogue UNISA décembre" style={selectStyle} /></label>
+              <button onClick={televerserPdf} disabled={enCours || !pdfFichier} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ ...bouton, opacity: enCours || !pdfFichier ? 0.5 : 1 }}>{enCours && pdfFichier ? "Envoi du fichier…" : "Téléverser le PDF"}</button>
+            </div>
+            {pdfFichier && <p className="text-xs mt-1" style={{ color: pdfFichier.size > pdfMaxMo * 1048576 ? "#A33B2E" : "#6B5D52" }}>{pdfFichier.name} — {(pdfFichier.size / 1048576).toFixed(1)} Mo{pdfFichier.size > pdfMaxMo * 1048576 ? ` : trop gros (maximum ${pdfMaxMo} Mo)` : ""}</p>}
+            <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>Le PDF est confié à WhatsApp, qui le garde 30 jours. Les clientes le reçoivent directement dans la conversation, sans lien à ouvrir. Il consomme leurs données mobiles : un PDF léger est préférable.</p>
+          </div>
+        )}
         {courant?.bouton && (
           <div className="mt-2">
             <label className="text-xs block mb-1" style={{ color: "#6B5D52" }}>Nom du catalogue (fin de l'adresse du bouton « {courant.bouton.texte} »)</label>
