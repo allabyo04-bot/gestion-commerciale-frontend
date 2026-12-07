@@ -8,7 +8,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 // clientes seront touchées, faire un essai sur son propre numéro, puis envoyer par paquets avec le suivi (remis, lus, échecs).
 const carte = { background: "#FFFFFF", border: "1px solid #EAE1D2" };
 const bouton = { background: "#8C3B2E", color: "#FBF3EC" };
-const LIBELLE = { remerciement_achat: "Remerciement après achat", relance_cliente: "Relance (ancien modèle, sans STOP)", relance_cliente_2: "Relance (cliente absente)", catalogue_arrivage: "Catalogue (ancien texte)", catalogue_arrivage_2: "Catalogue (nouvel arrivage)", catalogue_pdf: "Catalogue en PDF (pièce jointe)", anniversaire_cliente: "Anniversaire (envoi automatique)" };
+const LIBELLE = { remerciement_achat: "Remerciement après achat", relance_cliente: "Relance (ancien modèle, sans STOP)", relance_cliente_2: "Relance (cliente absente)", catalogue_arrivage: "Catalogue (ancien texte)", catalogue_arrivage_2: "Catalogue — lien à ouvrir (FlipHTML5)", catalogue_pdf: "Catalogue — PDF joint au message", anniversaire_cliente: "Anniversaire (envoi automatique)" };
 
 export default function CampagnesView() {
   const { fonctions } = useAuth();
