@@ -325,6 +325,41 @@ const ajouterStock = async (articleId, boutique, pointure, quantite) => {
             )}
           </div>
 
+          <div className="flex items-center gap-2 mb-4 flex-wrap">
+            <span className="text-xs" style={{ color: "#6B5D52" }}>Raccourcis :</span>
+            {[["Entrées aujourd'hui", 0], ["Entrées hier", 1]].map(([libelle, recul]) => (
+              <button key={libelle} onClick={() => { const d = new Date(); d.setDate(d.getDate() - recul); const j = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; setMvtDateDebut(j); setMvtDateFin(j); setMvtType("Ajout"); }} className="px-3 py-1.5 rounded-full text-xs font-medium" style={{ background: "#F1E9DC", color: "#8C3B2E", border: "1px solid #DDD3C4" }}>{libelle}</button>
+            ))}
+          </div>
+
+          {mvtType === "Ajout" && !loadingMouvements && (() => {
+            const entrees = mouvements.filter((m) => m.type === "Ajout");
+            const total = entrees.reduce((t, m) => t + m.quantite, 0);
+            const nbArticles = new Set(entrees.map((m) => m.articleId)).size;
+            return (
+              <div className="rounded-xl p-4 mb-5" style={{ background: "#F1E9DC" }}>
+                <p className="text-xs font-mono uppercase tracking-wide mb-2" style={{ color: "#8C3B2E" }}>Entrées en stock sur la période</p>
+                {entrees.length === 0 ? (
+                  <p className="text-sm">Aucune entrée en stock sur cette période.</p>
+                ) : (
+                  <div className="flex gap-6 flex-wrap">
+                    {BOUTIQUES.map((b) => (
+                      <div key={b}>
+                        <p className="text-xs" style={{ color: "#6B5D52" }}>{b}</p>
+                        <p className="font-display text-lg font-semibold">{entrees.filter((m) => m.boutique === b).reduce((t, m) => t + m.quantite, 0)} paires</p>
+                      </div>
+                    ))}
+                    <div>
+                      <p className="text-xs" style={{ color: "#6B5D52" }}>Total</p>
+                      <p className="font-display text-lg font-semibold" style={{ color: "#8C3B2E" }}>{total} paires · {nbArticles} article(s)</p>
+                    </div>
+                  </div>
+                )}
+                {mouvements.length >= 500 && <p className="text-xs mt-2" style={{ color: "#B04A3B" }}>Les 500 mouvements les plus récents sont comptés : réduis la période pour un total exact.</p>}
+              </div>
+            );
+          })()}
+
           {articleFiltreId && (() => {
             const art = (articles || []).find((a) => a.id === articleFiltreId);
             if (!art) return null;
