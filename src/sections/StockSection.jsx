@@ -126,7 +126,17 @@ useEffect(() => { if (tab === "historique") loadMouvements(articleFiltreId); }, 
         setModalArticle({ isNew: true, designation: "", famille: form.famille, publicCible: form.publicCible, marqueId: form.marqueId, prixVente: "", caracValeurs: garde, _serie: (modalArticle?._serie || 0) + 1, _dernier: form.designation.trim(), _cle: Date.now() });
       } else setModalArticle(null);
       load();
-    } catch (e) { setError(e.message); }
+    } catch (e) {
+      // Désignation déjà existante : on demande confirmation avant de créer un second article du même nom.
+      if (e.status === 409 && e.data?.doublon) {
+        const liste = (e.data.articles || []).map((a) => `• ${a.designation} — ${a.marque} (${a.reference}), ${a.paires} paire(s)${a.actif === false ? ", en veille" : ""}`).join("\n");
+        const suite = e.data.nombre > (e.data.articles || []).length ? `\n… et ${e.data.nombre - e.data.articles.length} autre(s).` : "";
+        if (window.confirm(`Un article de même désignation existe déjà :\n\n${liste}${suite}\n\nCréer quand même un nouvel article ?`)) return submitArticle({ ...form, confirmerDoublon: true }, continuer);
+        setError("Création annulée : cette désignation existe déjà.");
+        return;
+      }
+      setError(e.message);
+    }
   };
 
   const removeArticle = async (a) => {
