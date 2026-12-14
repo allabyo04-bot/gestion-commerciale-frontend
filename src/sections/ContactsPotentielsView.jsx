@@ -54,8 +54,8 @@ export default function ContactsPotentielsView() {
         <p className="text-sm font-medium mb-1">Prospects</p>
         <p className="text-xs" style={{ color: "#6B5D52" }}>Personnes qui ont écrit à la boutique sur WhatsApp (renseignements, commandes) sans figurer dans la base clientes. Cette liste est séparée de la base clientes ; une personne qui achète passe dans les clientes et n'est plus contactée comme contact potentiel.</p>
         {resume && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3 text-sm">
-            {[["Contacts enregistrés", resume.total], ["Déjà contactés par campagne", resume.contactes], ["Ont répondu STOP", resume.refus], ["Prénom connu", resume.avecPrenom]].map(([t, v]) => (
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-3 text-sm">
+            {[["Contacts enregistrés", resume.total], ["Jamais contactés", resume.parEtat?.jamais ?? 0], ["Contactés, sans réponse", resume.parEtat?.contacte ?? 0], ["Ont répondu", resume.parEtat?.repondu ?? 0], ["Devenus clientes", resume.parEtat?.cliente ?? 0], ["Ont répondu STOP", resume.refus]].map(([t, v]) => (
               <div key={t} className="rounded-lg p-3" style={{ background: "#F7F2EA" }}><p className="text-xs" style={{ color: "#6B5D52" }}>{t}</p><p className="text-lg font-semibold">{fmt(v)}</p></div>
             ))}
           </div>
@@ -93,7 +93,7 @@ export default function ContactsPotentielsView() {
               <tbody>{liste.lignes.map((c) => (
                 <tr key={c.id} style={{ borderTop: "1px solid #EFE7D9" }}>
                   <td className="py-2 pr-3 whitespace-nowrap">+{c.telephone}</td><td className="pr-3">{c.nom || "—"}</td><td className="pr-3">{c.prenom || "chère cliente"}</td>
-                  <td className="pr-3 whitespace-nowrap">{BOUTIQUES[c.boutique] || "—"}</td><td className="pr-3 whitespace-nowrap">{c.refusLe ? "STOP" : "actif"}</td>
+                  <td className="pr-3 whitespace-nowrap">{BOUTIQUES[c.boutique] || "—"}</td><td className="pr-3 whitespace-nowrap"><span style={{ color: { stop: "#A33B2E", cliente: "#3F6B4A", repondu: "#3F6B4A", contacte: "#8A6A1F", jamais: "#6B5D52" }[c.suivi?.etat] || "#6B5D52", fontWeight: 600 }}>{c.suivi?.libelle || "—"}</span>{c.suivi?.contacteLe && <span className="ml-2 text-xs" style={{ color: "#6B5D52" }}>1er message le {new Date(c.suivi.contacteLe).toLocaleDateString("fr-FR")}</span>}</td>
                   <td><button onClick={() => retirer(c)} className="text-xs underline" style={{ color: "#A33B2E" }}>Retirer</button></td>
                 </tr>))}</tbody>
             </table></div>

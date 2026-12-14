@@ -1774,6 +1774,15 @@ function CartesCadeauxListeSection({ estAdmin, cartes, onCorrige }) {
     if (filtreStatut === "historique" && c.modePaiement) return false;
     return true;
   });
+  // Liste imprimable de ce qui est affiché (ex. cartes « Historiques » + « Disponibles » à contrôler sur les carnets) : colonne « Vérifiée » à cocher à la main.
+  const imprimerCartes = () => {
+    const esc = (t) => String(t ?? "").replace(/[&<>]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[x]));
+    const lignes = cartesFiltrees.map((c) => `<tr><td>${esc(c.numero)}</td><td style="text-align:right">${fmt(c.montant)} F</td><td>${esc(c.client ? c.client.nomPrenoms : "Client inconnu")}</td><td>${c.dateValidite ? new Date(c.dateValidite).toLocaleDateString("fr-FR") : "Sans expiration"}${c.modePaiement ? "" : " · Historique"}</td><td>${c.utilisee ? "Utilisée" : "Disponible"}</td><td class="v"></td></tr>`).join("");
+    const w = window.open("", "_blank");
+    if (!w) return;
+    w.document.write(`<html><head><title>Cartes cadeaux</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px}h1{font-size:16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:5px 7px;text-align:left}.v{width:70px}</style></head><body><h1>La Pointure Españole — Cartes cadeaux (${filtreStatut === "tous" ? "toutes" : filtreStatut === "disponible" ? "disponibles" : filtreStatut === "utilisee" ? "utilisées" : "historiques"})</h1><p>Édité le ${new Date().toLocaleDateString("fr-FR")} · ${cartesFiltrees.length} carte(s) · total ${fmt(cartesFiltrees.reduce((t, c) => t + c.montant, 0))} F</p><table><thead><tr><th>N° carte</th><th>Montant</th><th>Cliente</th><th>Validité</th><th>État</th><th>Vérifiée</th></tr></thead><tbody>${lignes}</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>`);
+    w.document.close();
+  };
 
   return (
     <div>
@@ -1792,6 +1801,12 @@ function CartesCadeauxListeSection({ estAdmin, cartes, onCorrige }) {
           <button key={id} onClick={() => setFiltreStatut(id)} className="text-xs px-3 py-1.5 rounded-full font-medium" style={filtreStatut === id ? { background: "#8C3B2E", color: "#FBF3EC" } : { border: "1px solid #DDD3C4", color: "#6B5D52" }}>{label}</button>
         ))}
       </div>
+      {estAdmin && cartesFiltrees.length > 0 && (
+        <div className="flex items-center justify-between mb-3 text-xs" style={{ color: "#6B5D52" }}>
+          <span>{cartesFiltrees.length} carte(s) · total {fmt(cartesFiltrees.reduce((t, c) => t + c.montant, 0))} F</span>
+          <button onClick={imprimerCartes} className="px-3 py-1.5 rounded-lg" style={{ border: "1px solid #DDD3C4" }}>Imprimer cette liste</button>
+        </div>
+      )}
       <div className="space-y-2">
         {cartesFiltrees.length === 0 && <p className="text-sm" style={{ color: "#6B5D52" }}>Aucune carte ne correspond à cette recherche.</p>}
         {cartesFiltrees.map((c) => (
