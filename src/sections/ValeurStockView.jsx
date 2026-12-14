@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { api } from "../api.js";
 import { BOUTIQUES, fmt } from "../constants.js";
 import { ErrorBanner, selectStyle } from "../components/Shared.jsx";
+import MenuPeriode from "../components/MenuPeriode.jsx";
 
 // Lot 7 (I1) : valeur du stock au prix d'achat et au prix de vente, écart, marge. Administratrice seulement.
 // Taux de marque (par rapport au prix de vente) en premier, choix de Djenie ; taux de marge (par rapport au prix d'achat) en option.
@@ -29,6 +30,7 @@ export function ValeurStock() {
   return (
     <div>
       <div className="flex flex-wrap items-end gap-3 mb-4">
+        <MenuPeriode onChoisir={(d, f) => { setDateDebut(d); setDateFin(f); }} />
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Ventes du</label><input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} style={selectStyle} /></div>
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>au</label><input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} style={selectStyle} /></div>
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Boutique</label>

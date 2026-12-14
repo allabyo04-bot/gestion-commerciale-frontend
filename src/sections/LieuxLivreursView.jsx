@@ -5,6 +5,7 @@ import { BOUTIQUES, fmt } from "../constants.js";
 import { ErrorBanner, selectStyle } from "../components/Shared.jsx";
 import { cleNom } from "../components/LieuxChamps.jsx";
 import { usePointures, LIBELLE_PUBLIC, rafraichirEchelles } from "../publics.js";
+import MenuPeriode from "../components/MenuPeriode.jsx";
 
 const jourIso = (d) => d.toISOString().slice(0, 10);
 const carte = { background: "#FFFFFF", border: "1px solid #EAE1D2" };
@@ -51,6 +52,7 @@ export function FraisExpedition() {
   return (
     <div>
       <div className="flex flex-wrap items-end gap-3 mb-4">
+        <MenuPeriode onChoisir={(d, f) => { setDateDebut(d); setDateFin(f); }} />
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Du</label><input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} style={selectStyle} /></div>
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Au</label><input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} style={selectStyle} /></div>
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Boutique</label>
@@ -111,6 +113,7 @@ export function Statistiques({ vueInitiale = "livraisons", zoneInitiale = "", fi
   return (
     <div>
       <div className="flex flex-wrap items-end gap-3 mb-4">
+        <MenuPeriode onChoisir={(d, f) => { setDateDebut(d); setDateFin(f); }} />
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Du</label><input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} style={selectStyle} /></div>
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Au</label><input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} style={selectStyle} /></div>
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Boutique</label>

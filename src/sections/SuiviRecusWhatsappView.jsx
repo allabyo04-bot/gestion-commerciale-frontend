@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { api } from "../api.js";
 import { ErrorBanner } from "../components/Shared.jsx";
+import MenuPeriode from "../components/MenuPeriode.jsx";
 
 // Suivi des reçus WhatsApp : envoyés / échoués par jour et par boutique, avec le détail des échecs (administratrice).
 const jourIso = (d) => d.toISOString().slice(0, 10);
@@ -35,6 +36,7 @@ export function SuiviRecusWhatsapp() {
         <p className="text-sm" style={{ color: "#6B5D52" }}>Chaque tentative d'envoi du reçu est comptée. Les ventes sans consentement ou sans numéro valide ne donnent lieu à aucune tentative et n'apparaissent pas ici.</p>
       </div>
       <div className="flex flex-wrap items-end gap-3">
+        <MenuPeriode onChoisir={(d, f) => { setDu(d); setAu(f); }} />
         <label className="text-sm" style={{ color: "#6B5D52" }}>Du<input type="date" value={du} onChange={(e) => setDu(e.target.value)} className="block mt-1 px-3 py-2 rounded-lg border text-sm" style={{ borderColor: "#EAE1D2" }} /></label>
         <label className="text-sm" style={{ color: "#6B5D52" }}>Au<input type="date" value={au} onChange={(e) => setAu(e.target.value)} className="block mt-1 px-3 py-2 rounded-lg border text-sm" style={{ borderColor: "#EAE1D2" }} /></label>
       </div>

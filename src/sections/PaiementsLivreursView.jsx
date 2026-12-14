@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { BOUTIQUES, fmt } from "../constants.js";
 import { ErrorBanner, selectStyle } from "../components/Shared.jsx";
 import { imprimerRecuLivreur } from "../recuLivreur.js";
+import MenuPeriode from "../components/MenuPeriode.jsx";
 
 // Lot 10 : sommes versées aux livreurs sur une période, par boutique ou pour les deux (chaque paiement a son reçu).
 const jourIso = (d) => d.toISOString().slice(0, 10);
@@ -56,6 +57,7 @@ export function PaiementsLivreurs() {
   return (
     <div>
       <div className="flex flex-wrap items-end gap-3 mb-4">
+        <MenuPeriode onChoisir={(d, f) => { setDateDebut(d); setDateFin(f); }} />
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Paiements du</label><input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} style={selectStyle} /></div>
         <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>au</label><input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} style={selectStyle} /></div>
         {estAdmin && <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Boutique</label>

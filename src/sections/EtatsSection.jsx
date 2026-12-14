@@ -17,6 +17,7 @@ import MessagesWhatsappView from "./MessagesWhatsappView.jsx";
 import PilotageView from "./PilotageView.jsx";
 import SuiviMessagesView from "./SuiviMessagesView.jsx";
 import RelanceAutoView from "./RelanceAutoView.jsx";
+import MenuPeriode from "../components/MenuPeriode.jsx";
 
 const COULEUR = { fond: "#FAF7F2", carte: "#FFFDF9", bordure: "#DDD3C4", texte: "#2B2320", texteDoux: "#6B5D52", accent: "#8C3B2E" };
 
@@ -379,6 +380,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
             </>
           )}
         </div>
+        <MenuPeriode onChoisir={(d, f) => { setDateDebut(d); setDateFin(f); }} couleur={COULEUR.texteDoux} />
         <div>
           <label className="block text-xs mb-1" style={{ color: COULEUR.texteDoux }}>Du</label>
           <input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)}
@@ -409,6 +411,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
 
       {sousOnglet === "audit" && (
         <div className="flex items-end gap-3 flex-wrap mb-6 p-4 rounded-2xl" style={{ background: COULEUR.carte, border: `1px solid ${COULEUR.bordure}` }}>
+          <MenuPeriode onChoisir={(d, f) => { setDateDebut(d); setDateFin(f); }} couleur={COULEUR.texteDoux} />
           <div>
             <label className="block text-xs mb-1" style={{ color: COULEUR.texteDoux }}>Du</label>
             <input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)}
