@@ -19,9 +19,25 @@ function Tableau({ colonnes, lignes, vide }) {
   );
 }
 
+// Raccourcis de période (dates locales de l'ordinateur, pas de décalage d'un jour).
+const jourLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const PERIODES = [
+  ["Aujourd'hui", () => { const n = new Date(); return [jourLocal(n), jourLocal(n)]; }],
+  ["Hier", () => { const h = new Date(Date.now() - 86400000); return [jourLocal(h), jourLocal(h)]; }],
+  ["7 derniers jours", () => { const n = new Date(); return [jourLocal(new Date(Date.now() - 6 * 86400000)), jourLocal(n)]; }],
+  ["30 derniers jours", () => { const n = new Date(); return [jourLocal(new Date(Date.now() - 29 * 86400000)), jourLocal(n)]; }],
+  ["Mois en cours", () => { const n = new Date(); return [jourLocal(new Date(n.getFullYear(), n.getMonth(), 1)), jourLocal(n)]; }],
+  ["Mois dernier", () => { const n = new Date(); return [jourLocal(new Date(n.getFullYear(), n.getMonth() - 1, 1)), jourLocal(new Date(n.getFullYear(), n.getMonth(), 0))]; }],
+  ["3 derniers mois", () => { const n = new Date(); return [jourLocal(new Date(n.getFullYear(), n.getMonth() - 2, 1)), jourLocal(n)]; }],
+  ["Année en cours", () => { const n = new Date(); return [jourLocal(new Date(n.getFullYear(), 0, 1)), jourLocal(n)]; }],
+];
+
 function Filtres({ f, set, avecRecherche }) {
+  const choisir = (e) => { const p = PERIODES.find(([nom]) => nom === e.target.value); if (p) { const [dateDebut, dateFin] = p[1](); set({ ...f, dateDebut, dateFin }); } };
   return (
     <div className="flex flex-wrap items-end gap-3 mb-4">
+      <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Période</label>
+        <select value="" onChange={choisir} style={selectStyle}><option value="">Choisir…</option>{PERIODES.map(([nom]) => <option key={nom}>{nom}</option>)}</select></div>
       <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Du</label><input type="date" value={f.dateDebut} onChange={(e) => set({ ...f, dateDebut: e.target.value })} style={selectStyle} /></div>
       <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Au</label><input type="date" value={f.dateFin} onChange={(e) => set({ ...f, dateFin: e.target.value })} style={selectStyle} /></div>
       <div><label className="block text-xs mb-1" style={{ color: "#6B5D52" }}>Boutique</label>
