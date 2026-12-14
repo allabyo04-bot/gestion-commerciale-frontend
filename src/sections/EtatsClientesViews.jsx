@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { api } from "../api.js";
 import { BOUTIQUES, fmt } from "../constants.js";
 import { ErrorBanner, selectStyle } from "../components/Shared.jsx";
+import { numeroWhatsApp } from "./SuiviClientesViews.jsx";
 
 // Lot 2 : états sur les clientes et la fidélité (administratrice).
 const jourIso = (d) => d.toISOString().slice(0, 10);
@@ -50,8 +51,40 @@ const Chiffre = ({ titre, valeur }) => (
   <div className="rounded-xl p-4" style={carte}><p className="text-xs mb-1" style={{ color: "#6B5D52" }}>{titre}</p><p className="font-display text-2xl font-semibold">{valeur}</p></div>
 );
 
+// Suivi des liens « Compléter ma fiche » envoyés : envoyé, ouvert, complété, ou sans suite (la cliente a « zappé »).
+const ETAT_LIEN = {
+  cree: ["Lien créé, pas encore envoyé", "#6B5D52"], envoye: ["Envoyé, pas encore ouvert", "#8A6A1F"], ouvert: ["Ouvert, pas encore rempli", "#8A6A1F"],
+  complete: ["Complétée ✓", "#3F6B4A"], sans_reponse: ["Sans réponse (jamais ouvert)", "#B04A3B"], abandonne: ["Ouvert mais pas rempli", "#B04A3B"], expire: ["Lien expiré", "#6B5D52"],
+};
+function SuiviLiens({ rev }) {
+  const [d, setD] = useState(null);
+  const [error, setError] = useState("");
+  const [filtre, setFiltre] = useState("");
+  useEffect(() => { api.fichesLiens.liste().then(setD).catch((e) => setError(e.message)); }, [rev]);
+  if (error) return <ErrorBanner error={error} onClose={() => setError("")} />;
+  if (!d) return null;
+  const lignes = filtre ? d.lignes.filter((l) => l.etat === filtre) : d.lignes;
+  return (
+    <div className="rounded-xl p-4" style={carte}>
+      <p className="text-sm font-medium mb-2">Suivi des liens envoyés ({d.resume.total})</p>
+      <div className="flex flex-wrap gap-2 mb-3">
+        <button onClick={() => setFiltre("")} className="px-3 py-1 rounded-full text-xs" style={!filtre ? { background: "#8C3B2E", color: "#FBF3EC" } : { border: "1px solid #DDD3C4", color: "#6B5D52" }}>Tous</button>
+        {Object.entries(ETAT_LIEN).filter(([k]) => d.resume[k] > 0).map(([k, [lib]]) => (
+          <button key={k} onClick={() => setFiltre(k)} className="px-3 py-1 rounded-full text-xs" style={filtre === k ? { background: "#8C3B2E", color: "#FBF3EC" } : { border: "1px solid #DDD3C4", color: "#6B5D52" }}>{lib} ({d.resume[k]})</button>
+        ))}
+      </div>
+      <Tableau vide="Aucun lien envoyé pour le moment." lignes={lignes} colonnes={[
+        { titre: "Cliente", valeur: (l) => <>{l.cliente}{l.type === "PROSPECT" && <span className="ml-2 text-xs" style={{ color: "#6B5D52" }}>(prospect)</span>}</> },
+        { titre: "Téléphone", valeur: (l) => l.telephone || "—" },
+        { titre: "Envoyé le", valeur: (l) => dateFr(l.envoyeLe) }, { titre: "Ouvert le", valeur: (l) => dateFr(l.ouvertLe) }, { titre: "Complétée le", valeur: (l) => dateFr(l.completeLe) },
+        { titre: "État", valeur: (l) => <span style={{ color: ETAT_LIEN[l.etat][1], fontWeight: 600 }}>{ETAT_LIEN[l.etat][0]}</span> }]} />
+      <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>« Sans réponse » = envoyé depuis plus de 5 jours et jamais ouvert : à relancer ou à appeler. Un lien expire au bout de 30 jours et ne sert qu'une fois.</p>
+    </div>
+  );
+}
+
 // C1 — fiches à compléter, et fiches complétées (qui, quand).
-export function FichesIncompletes() {
+export function FichesIncompletes({ lienActif = false }) {
   const [dateDebut, setDateDebut] = useState(jourIso(new Date(Date.now() - 30 * 86400000)));
   const [dateFin, setDateFin] = useState(jourIso(new Date()));
   const [boutique, setBoutique] = useState("");
@@ -60,6 +93,24 @@ export function FichesIncompletes() {
   const jourLocal = (v) => new Date(v).toLocaleDateString("fr-CA"); // AAAA-MM-JJ, à l'heure de la boutique
   const auj = new Date().toLocaleDateString("fr-CA");
   const aCompleter = d ? (aujourdhuiSeul ? d.aCompleter.filter((l) => l.creeLe && jourLocal(l.creeLe) === auj) : d.aCompleter) : [];
+  const [rev, setRev] = useState(0);
+  const [info, setInfo] = useState("");
+  const [erreurLien, setErreurLien] = useState("");
+  // Crée le lien personnel de la cliente, ouvre WhatsApp avec le message prêt, et démarre le suivi.
+  const envoyerLien = async (l, copierSeulement = false) => {
+    setErreurLien(""); setInfo("");
+    try {
+      const lien = await api.fichesLiens.creerCliente(l.id);
+      if (copierSeulement) { await navigator.clipboard.writeText(lien.url); setInfo(`Lien de ${l.nomPrenoms} copié.`); setRev((v) => v + 1); return; }
+      const n = numeroWhatsApp(l.whatsapp || l.telephone, l.pays);
+      if (!n) { setErreurLien("Le numéro de cette cliente est absent ou son pays est inconnu : corrigez la fiche d'abord."); return; }
+      const prenom = String(l.nomPrenoms || "").trim().split(/\s+/).slice(1).join(" ");
+      const texte = `Bonjour ${prenom || "chère cliente"}, pour mieux vous servir à La Pointure Españole, nous aimerions compléter votre fiche cliente. Cela prend moins d'une minute : ${lien.url}`;
+      window.open(`https://wa.me/${n}?text=${encodeURIComponent(texte)}`, "_blank");
+      await api.fichesLiens.envoye(lien.id);
+      setInfo(`WhatsApp ouvert pour ${l.nomPrenoms} : envoyez le message, le suivi est démarré.`); setRev((v) => v + 1);
+    } catch (e) { setErreurLien(e.message); }
+  };
   const parCaissiere = {};
   for (const l of aCompleter) { const k = l.creePar || "Inconnue"; parCaissiere[k] = (parCaissiere[k] || 0) + 1; }
   return (
@@ -81,8 +132,16 @@ export function FichesIncompletes() {
             {aujourdhuiSeul && Object.keys(parCaissiere).length > 0 && <p className="text-xs mb-2" style={{ color: "#6B5D52" }}>Par caissière : {Object.entries(parCaissiere).map(([k, n]) => `${k} (${n})`).join(" · ")}</p>}
             <Tableau vide={aujourdhuiSeul ? "Aucune fiche incomplète créée aujourd'hui." : "Toutes les fiches sont complètes."} lignes={aCompleter} colonnes={[
               { titre: "Cliente", valeur: (l) => l.nomPrenoms }, { titre: "Téléphone", valeur: (l) => l.telephone || "—" },
-              { titre: "Il manque", valeur: (l) => l.manques.join(", ") }, { titre: "Créée le", valeur: (l) => dateFr(l.creeLe) }, { titre: "Par", valeur: (l) => l.creePar || "—" }]} />
+              { titre: "Il manque", valeur: (l) => l.manques.join(", ") }, { titre: "Créée le", valeur: (l) => dateFr(l.creeLe) }, { titre: "Par", valeur: (l) => l.creePar || "—" },
+              ...(lienActif ? [{ titre: "Lien personnel", valeur: (l) => (
+                <span className="whitespace-nowrap">
+                  <button onClick={() => envoyerLien(l)} className="px-2 py-1 rounded-lg text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>Envoyer par WhatsApp</button>
+                  <button onClick={() => envoyerLien(l, true)} className="ml-1 px-2 py-1 rounded-lg text-xs" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Copier</button>
+                </span>) }] : [])]} />
           </div>
+          {lienActif && info && <p className="text-xs px-3 py-2 rounded-lg" style={{ background: "#E9F0EA", color: "#3F6B4A" }}>{info}</p>}
+          {lienActif && erreurLien && <p className="text-xs px-3 py-2 rounded-lg" style={{ background: "#FBEAE7", color: "#8C3B2E" }}>{erreurLien}</p>}
+          {lienActif && <SuiviLiens rev={rev} />}
           <div className="rounded-xl p-4" style={carte}>
             <p className="text-sm font-medium mb-2">Complétées</p>
             <Tableau vide="Aucune fiche complétée sur cette période." lignes={d.completees} colonnes={[

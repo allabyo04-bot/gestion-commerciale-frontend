@@ -30,7 +30,7 @@ function fmtDate(d) { return d ? new Date(d).toLocaleDateString("fr-FR") : "—"
 
 // ---------- Téléphone / WhatsApp ----------
 // Même règle que sur le reçu (voir ReceiptModal) : on ne devine jamais l'indicatif d'un pays inconnu.
-function numeroWhatsApp(numero, pays) {
+export function numeroWhatsApp(numero, pays) {
   if (!numero) return null;
   const brut = String(numero).trim();
   const chiffres = brut.replace(/\D/g, "");

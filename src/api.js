@@ -93,6 +93,15 @@ export const api = {
     habitudesClientes: (params = {}) => request(`/api/analyses/habitudes-clientes?${new URLSearchParams(params)}`),
   },
   pilotage: { mois: (m) => request(`/api/pilotage?mois=${encodeURIComponent(m)}`) },
+  // Aperçu de la relance automatique (interrupteur « relanceAuto »), lecture seule.
+  relanceAuto: { apercu: (plafond) => request(`/api/relance-auto/apercu?plafond=${plafond || 10}`) },
+  // Liens personnels « Compléter ma fiche » (interrupteur « fichesLiens »).
+  fichesLiens: {
+    liste: () => request("/api/fiches-liens"),
+    creerCliente: (clientId) => request(`/api/fiches-liens/cliente/${clientId}`, { method: "POST", body: {} }),
+    creerProspect: (contactId) => request(`/api/fiches-liens/prospect/${contactId}`, { method: "POST", body: {} }),
+    envoye: (id) => request(`/api/fiches-liens/${id}/envoye`, { method: "POST", body: {} }),
+  },
   etatsClientes: {
     fichesIncompletes: (params = {}) => request(`/api/etats-clientes/fiches-incompletes?${new URLSearchParams(params)}`),
     bonus: (params = {}) => request(`/api/etats-clientes/bonus?${new URLSearchParams(params)}`),
@@ -631,4 +640,10 @@ etats: {
       return request(`/api/etats/livraisons${qs ? `?${qs}` : ""}`);
     },
   },
+};
+
+// Page publique « Compléter ma fiche » : sans connexion, le jeton du lien fait office de secret.
+export const fichePublique = {
+  lire: async (jeton) => { const r = await fetch(`${API_URL}/api/fiche-publique/${encodeURIComponent(jeton)}`); const d = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(d.error || `Erreur ${r.status}`); e.status = r.status; throw e; } return d; },
+  envoyer: async (jeton, corps) => { const r = await fetch(`${API_URL}/api/fiche-publique/${encodeURIComponent(jeton)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }); const d = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(d.error || `Erreur ${r.status}`); e.status = r.status; throw e; } return d; },
 };
