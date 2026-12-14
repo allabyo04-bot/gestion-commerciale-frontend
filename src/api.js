@@ -207,6 +207,7 @@ export const api = {
     apercu: (body) => request("/api/campagnes/apercu", { method: "POST", body }),
     essai: (body) => request("/api/campagnes/test", { method: "POST", body }),
     essais: () => request("/api/campagnes/essais"),
+    numerosACorriger: () => request("/api/campagnes/numeros-a-corriger"),
     consentementDefaut: () => request("/api/campagnes/consentement-defaut"),
     consentementDefautAppliquer: () => request("/api/campagnes/consentement-defaut/appliquer", { method: "POST", body: {} }),
     consentementDefautAnnuler: () => request("/api/campagnes/consentement-defaut/annuler", { method: "POST", body: {} }),

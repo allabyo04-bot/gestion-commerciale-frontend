@@ -16,6 +16,8 @@ export default function MessagesWhatsappView() {
   const [d, setD] = useState(null);
   const [anniv, setAnniv] = useState(null);
   useEffect(() => { api.campagnes.anniversairesDuJour().then(setAnniv).catch(() => {}); }, []);
+  const [aCorriger, setACorriger] = useState(null);
+  useEffect(() => { api.campagnes.numerosACorriger().then(setACorriger).catch(() => {}); }, []);
   const [error, setError] = useState("");
   const [chargement, setChargement] = useState(false);
 
@@ -80,6 +82,28 @@ export default function MessagesWhatsappView() {
                 {!anniv.apresHeure ? <> · l'envoi part à partir de {anniv.heureDepart} h</> : anniv.joignables > anniv.envoyes + anniv.echecs + (anniv.souhaitesAMain || 0) ? <> · {fmt(anniv.joignables - anniv.envoyes - anniv.echecs - (anniv.souhaitesAMain || 0))} en cours d'envoi (le logiciel vérifie toutes les 30 minutes)</> : null}
               </p>
             )}
+        </div>
+      )}
+
+      {aCorriger && aCorriger.total > 0 && (
+        <div className="rounded-xl p-4" style={{ ...carte, borderColor: "#E3B7AE" }}>
+          <p className="text-sm font-medium" style={{ color: "#A33B2E" }}>Numéros à corriger ({fmt(aCorriger.total)})</p>
+          <p className="text-xs mt-1 mb-3" style={{ color: "#6B5D52" }}>Ces clientes n'ont pas reçu leur dernier message parce que le numéro enregistré n'a pas de compte WhatsApp (erreur 131026). Demandez-leur leur numéro WhatsApp, puis corrigez-le dans Clients &gt; Fiche clients (champ « WhatsApp » ou « Téléphone »). La cliente disparaît de cette liste dès que son numéro change. Derniers {aCorriger.jours} jours.</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" style={{ minWidth: 760 }}>
+              <thead><tr style={{ color: "#6B5D52" }}>{["Cliente", "Fiche", "Numéro enregistré", "Dernier échec", "Message", "Échecs"].map((t) => <th key={t} className="text-left font-medium py-2 pr-3">{t}</th>)}</tr></thead>
+              <tbody>{aCorriger.lignes.map((l) => (
+                <tr key={l.clientId} style={{ borderTop: "1px solid #EFE7D9" }}>
+                  <td className="py-2 pr-3" style={{ minWidth: 170 }}>{l.cliente || "(sans nom)"}</td>
+                  <td className="pr-3 whitespace-nowrap" style={{ color: "#6B5D52" }}>{l.code}</td>
+                  <td className="pr-3 whitespace-nowrap">{l.whatsapp || l.telephone || "—"}</td>
+                  <td className="pr-3 whitespace-nowrap">{new Date(l.dernierEchec).toLocaleDateString("fr-FR")}</td>
+                  <td className="pr-3 whitespace-nowrap">{l.typeLibelle}</td>
+                  <td>{fmt(l.echecs)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
         </div>
       )}
 
