@@ -218,6 +218,7 @@ export const api = {
     essai: (body) => request("/api/campagnes/test", { method: "POST", body }),
     essais: () => request("/api/campagnes/essais"),
     numerosACorriger: () => request("/api/campagnes/numeros-a-corriger"),
+    suiviMessages: () => request("/api/campagnes/suivi-messages"),
     consentementDefaut: () => request("/api/campagnes/consentement-defaut"),
     consentementDefautAppliquer: () => request("/api/campagnes/consentement-defaut/appliquer", { method: "POST", body: {} }),
     consentementDefautAnnuler: () => request("/api/campagnes/consentement-defaut/annuler", { method: "POST", body: {} }),

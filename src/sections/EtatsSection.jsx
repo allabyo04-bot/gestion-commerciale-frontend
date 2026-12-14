@@ -15,6 +15,7 @@ import CampagnesView from "./CampagnesView.jsx";
 import ContactsPotentielsView from "./ContactsPotentielsView.jsx";
 import MessagesWhatsappView from "./MessagesWhatsappView.jsx";
 import PilotageView from "./PilotageView.jsx";
+import SuiviMessagesView from "./SuiviMessagesView.jsx";
 import RelanceAutoView from "./RelanceAutoView.jsx";
 
 const COULEUR = { fond: "#FAF7F2", carte: "#FFFDF9", bordure: "#DDD3C4", texte: "#2B2320", texteDoux: "#6B5D52", accent: "#8C3B2E" };
@@ -32,7 +33,7 @@ const GROUPES_ETATS = [
   ["Pilotage", ["pilotage"]],
   ["Ventes", ["date", "mode", "type", "vendeur", "recap", "meilleurs-mois"]],
   ["Livraisons", ["livraisons", "stats-lieux", "exp-ci", "exp-hci", "frais-exp", "paiements-livreurs"]],
-  ["Clientes", ["clients", "nouvelles-cl", "remercier", "relancer", "bonus-etat", "fiches-inc", "habitudes", "campagnes", "messages-wa", "contacts-potentiels", "relance-auto"]],
+  ["Clientes", ["clients", "nouvelles-cl", "remercier", "relancer", "bonus-etat", "fiches-inc", "habitudes", "campagnes", "messages-wa", "suivi-messages", "contacts-potentiels", "relance-auto"]],
   ["Stock", ["paires", "paires-collection", "pointures-marque", "valeur-stock"]],
   ["Contrôle", ["audit", "suivi-recus-wa"]],
 ];
@@ -254,7 +255,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
     // Lot 3 (F4, F3, G1) : analyses de ventes et de stock
     ...(estAdmin && lot3 ? [{ id: "paires-collection", label: "Paires vendues par collection", icon: Footprints }, { id: "pointures-marque", label: "Pointures par marque", icon: Footprints }, { id: "meilleurs-mois", label: "Meilleurs mois", icon: Calendar }, { id: "habitudes", label: "Habitudes des clientes", icon: Heart }] : []),
     ...(estAdmin && fonctions.pilotage ? [{ id: "pilotage", label: "Pilotage du mois", icon: Calendar }] : []),
-    ...(estAdmin && fonctions.campagnes ? [{ id: "campagnes", label: "Campagnes WhatsApp", icon: BellRing }, { id: "messages-wa", label: "Messages WhatsApp envoyés", icon: BellRing }] : []),
+    ...(estAdmin && fonctions.campagnes ? [{ id: "campagnes", label: "Campagnes WhatsApp", icon: BellRing }, { id: "messages-wa", label: "Messages WhatsApp envoyés", icon: BellRing }, { id: "suivi-messages", label: "Suivi des messages", icon: BellRing }] : []),
     ...(estAdmin && fonctions.relanceAuto ? [{ id: "relance-auto", label: "Relance automatique (aperçu)", icon: BellRing }] : []),
     ...(estAdmin && fonctions.contactsPotentiels ? [{ id: "contacts-potentiels", label: "Prospects", icon: BellRing }] : []),
     // Suivi des clientes — caché tant que SUIVI_CLIENTES_ACTIF est à false, réservé à l'administratrice
@@ -312,7 +313,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
         </div>}
 
         <div className="flex-1 min-w-0">
-      {ongletSuivi || (lot1 && ["stats-lieux", "exp-ci", "exp-hci", "frais-exp"].includes(sousOnglet)) || (lot7 && sousOnglet === "valeur-stock") || (fonctions.recuWhatsapp && sousOnglet === "suivi-recus-wa") || (lot10 && sousOnglet === "paiements-livreurs") || (lot2 && ["fiches-inc", "bonus-etat", "nouvelles-cl"].includes(sousOnglet)) || (lot3 && ONGLETS_LOT3.includes(sousOnglet)) || (fonctions.campagnes && ["campagnes", "messages-wa"].includes(sousOnglet)) || (fonctions.contactsPotentiels && sousOnglet === "contacts-potentiels") || (fonctions.relanceAuto && sousOnglet === "relance-auto") || (fonctions.pilotage && sousOnglet === "pilotage") ? (
+      {ongletSuivi || (lot1 && ["stats-lieux", "exp-ci", "exp-hci", "frais-exp"].includes(sousOnglet)) || (lot7 && sousOnglet === "valeur-stock") || (fonctions.recuWhatsapp && sousOnglet === "suivi-recus-wa") || (lot10 && sousOnglet === "paiements-livreurs") || (lot2 && ["fiches-inc", "bonus-etat", "nouvelles-cl"].includes(sousOnglet)) || (lot3 && ONGLETS_LOT3.includes(sousOnglet)) || (fonctions.campagnes && ["campagnes", "messages-wa", "suivi-messages"].includes(sousOnglet)) || (fonctions.contactsPotentiels && sousOnglet === "contacts-potentiels") || (fonctions.relanceAuto && sousOnglet === "relance-auto") || (fonctions.pilotage && sousOnglet === "pilotage") ? (
         <>
           {lot3 && sousOnglet === "paires-collection" && <PairesParCollection />}
           {lot3 && sousOnglet === "pointures-marque" && <PointuresParMarque />}
@@ -320,6 +321,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
           {lot3 && sousOnglet === "habitudes" && <HabitudesClientes />}
           {fonctions.campagnes && sousOnglet === "campagnes" && <CampagnesView />}
           {fonctions.campagnes && sousOnglet === "messages-wa" && <MessagesWhatsappView />}
+          {fonctions.campagnes && sousOnglet === "suivi-messages" && <SuiviMessagesView />}
           {fonctions.contactsPotentiels && sousOnglet === "contacts-potentiels" && <ContactsPotentielsView />}
           {fonctions.pilotage && sousOnglet === "pilotage" && <PilotageView />}
           {fonctions.relanceAuto && sousOnglet === "relance-auto" && <RelanceAutoView />}
