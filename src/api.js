@@ -88,6 +88,7 @@ export const api = {
   },
   analyses: {
     pointuresParMarque: (params = {}) => request(`/api/analyses/pointures-par-marque?${new URLSearchParams(params)}`),
+    pairesParCollection: (params = {}) => request(`/api/analyses/paires-par-collection?${new URLSearchParams(params)}`),
     meilleursMois: (params = {}) => request(`/api/analyses/meilleurs-mois?${new URLSearchParams(params)}`),
     habitudesClientes: (params = {}) => request(`/api/analyses/habitudes-clientes?${new URLSearchParams(params)}`),
   },

@@ -82,6 +82,48 @@ export function PointuresParMarque() {
   );
 }
 
+// Paires vendues par collection, puis par marque et par modèle, pour une boutique et une période.
+export function PairesParCollection() {
+  const [f, setF] = useState({ dateDebut: new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10), dateFin: aujourdhui(), boutique: "", q: "" });
+  const { d, error, setError, valide } = useAnalyse(api.analyses.pairesParCollection, f);
+  const lblStock = f.boutique ? `Stock restant ${f.boutique}` : "Stock restant (les deux)";
+  return (
+    <div>
+      <Filtres f={f} set={setF} />
+      {!valide && <p className="text-xs mb-3" style={{ color: "#B04A3B" }}>Choisis deux dates, la première avant la seconde.</p>}
+      <ErrorBanner error={error} onClose={() => setError("")} />
+      {d && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3" style={{ maxWidth: 420 }}>
+            <Chiffre titre="Paires vendues" valeur={fmt(d.totalPaires)} />
+            <Chiffre titre="Ventes (F)" valeur={fmt(d.totalCa)} />
+          </div>
+          {!d.collectionConfiguree && <p className="text-xs" style={{ color: "#B04A3B" }}>Aucune collection n'est encore enregistrée sur les articles : tout apparaît dans « Sans collection ».</p>}
+          {d.collections.length === 0 && <div className="rounded-xl p-4" style={carte}><p className="text-sm" style={{ color: "#6B5D52" }}>Aucune paire vendue sur cette période.</p></div>}
+          {d.collections.map((c, i) => (
+            <details key={c.nom} open={i < 2} className="rounded-xl p-4" style={carte}>
+              <summary className="text-sm font-medium cursor-pointer">{c.nom} — {fmt(c.paires)} paire(s) · {fmt(c.ca)} F</summary>
+              <div className="mt-3 space-y-4">
+                {c.marques.map((m) => (
+                  <div key={m.marque}>
+                    <p className="text-xs font-semibold mb-1" style={{ color: "#8C3B2E" }}>{m.marque} — {fmt(m.paires)} paire(s) · {fmt(m.ca)} F</p>
+                    <Tableau vide="" lignes={m.modeles} colonnes={[
+                      { titre: "Modèle", large: 220, valeur: (x) => <>{x.designation}{x.reference ? <span style={{ color: "#6B5D52" }}> · {x.reference}</span> : null}</> },
+                      { titre: "Paires vendues", valeur: (x) => x.paires },
+                      { titre: "Ventes (F)", valeur: (x) => fmt(x.ca) },
+                      { titre: lblStock, valeur: (x) => <span style={{ color: x.paires >= 3 && x.stock <= 1 ? "#B04A3B" : undefined }}>{x.stock}{x.paires >= 3 && x.stock <= 1 ? " ⚠" : ""}</span> }]} />
+                  </div>
+                ))}
+              </div>
+            </details>
+          ))}
+          <Note>Ventes validées de la période, retours déduits ; un échange ne change pas le nombre de paires. La collection est celle enregistrée sur l'article aujourd'hui. Le stock restant est celui d'aujourd'hui (pas celui de la fin de période). ⚠ = se vend bien (3 paires ou plus) et il reste 1 paire ou moins.</Note>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // F3 — mois de meilleures ventes.
 export function MeilleursMois() {
   const [f, setF] = useState({ dateDebut: ilYAUnAn(), dateFin: aujourdhui(), boutique: "", q: "" });
