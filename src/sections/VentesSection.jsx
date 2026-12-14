@@ -1846,13 +1846,35 @@ function AvoirsSection() {
             </div>
             <div className="text-right">
               <p className="font-mono text-sm">{fmt(a.montant)} F</p>
-              <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: a.utilisee ? "#FBEAE7" : "#E9F0EA", color: a.utilisee ? "#B04A3B" : "#3F6B4A" }}>{a.utilisee ? "Utilise" : "Disponible"}</span>
+              {(() => { const expire = !a.utilisee && avoirExpire(a.dateValidite); return <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: a.utilisee ? "#FBEAE7" : expire ? "#F1EDE6" : "#E9F0EA", color: a.utilisee ? "#B04A3B" : expire ? "#6B5D52" : "#3F6B4A" }}>{a.utilisee ? "Utilise" : expire ? "Expire" : "Disponible"}</span>; })()}
             </div>
           </div>
         ))}
       </div>
     </div>
   );
+}
+
+// Un avoir « valable jusqu'au 15/12 » reste utilisable toute la journée du 15/12 (même règle que le serveur).
+const avoirExpire = (dateValidite) => { if (!dateValidite) return false; const d = new Date(dateValidite); return Date.now() >= Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + 86400000; };
+
+// Regroupe les ventes à crédit par cliente (une seule ligne par fiche, toutes boutiques confondues) : total des crédits, total versé,
+// reste à payer. Deux fiches différentes au même nom, toutes deux avec un crédit en cours, sont signalées « possible doublon ».
+const nomSansAccent = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+function regrouperCreditsParCliente(ventes) {
+  const groupes = new Map();
+  for (const v of ventes) {
+    const cle = v.client?.id || `inconnu-${v.id}`;
+    const g = groupes.get(cle) || { cle, client: v.client || null, nom: v.client?.nomPrenoms || "Client inconnu", telephone: v.client?.telephone || null, ventes: [], total: 0, paye: 0, reste: 0, boutiques: new Set(), dernierAchat: null };
+    g.ventes.push(v); g.total += v.total; g.paye += v.totalPaye; g.reste += v.resteAPayer; g.boutiques.add(v.boutique);
+    if (!g.dernierAchat || new Date(v.date) > new Date(g.dernierAchat)) g.dernierAchat = v.date;
+    groupes.set(cle, g);
+  }
+  const liste = [...groupes.values()];
+  const parNom = new Map();
+  for (const g of liste) { if (!g.client) continue; const k = nomSansAccent(g.nom); parNom.set(k, (parNom.get(k) || 0) + 1); }
+  for (const g of liste) g.doublon = !!g.client && parNom.get(nomSansAccent(g.nom)) > 1;
+  return liste.sort((a, b) => b.reste - a.reste);
 }
 
 function CreditSection({ estAdmin, onDone }) {
@@ -1866,6 +1888,8 @@ function CreditSection({ estAdmin, onDone }) {
   const [error, setError] = useState("");
   const [succes, setSucces] = useState("");
   const [recuReglement, setRecuReglement] = useState(null);
+  const [vue, setVue] = useState("cliente"); // « cliente » (une ligne par cliente) ou « vente » (une ligne par achat)
+  const [ouverts, setOuverts] = useState({});
 
   const chargerCredits = useCallback(async () => {
     setChargement(true);
@@ -1877,6 +1901,8 @@ function CreditSection({ estAdmin, onDone }) {
 
   const nonSoldees = ventesCredit.filter((v) => v.resteAPayer > 0);
   const soldees = ventesCredit.filter((v) => v.resteAPayer <= 0);
+  // Une cliente apparaît dans « non soldées » dès qu'un de ses achats à crédit a un reste à payer ; on lui montre alors tous ses crédits.
+  const clientesNonSoldees = regrouperCreditsParCliente(ventesCredit).filter((g) => g.reste > 0);
   const ouvrirReglement = (v) => {
     setVenteSel(v);
     setMontant(v.resteAPayer);
@@ -1913,9 +1939,61 @@ function CreditSection({ estAdmin, onDone }) {
         </div>
       )}
       {chargement && <p className="text-sm" style={{ color: "#6B5D52" }}>Chargement…</p>}
-      {!chargement && <p className="font-display font-semibold mb-3">Non soldees ({nonSoldees.length})</p>}
+      <div className="flex gap-2 mb-4">
+        {[["cliente", "Par cliente"], ["vente", "Par achat"]].map(([val, label]) => (
+          <button key={val} onClick={() => setVue(val)} className="px-3 py-1.5 rounded-full text-xs font-medium"
+            style={vue === val ? { background: "#8C3B2E", color: "#FBF3EC" } : { background: "transparent", color: "#6B5D52", border: "1px solid #DDD3C4" }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {!chargement && <p className="font-display font-semibold mb-3">Non soldees ({vue === "cliente" ? `${clientesNonSoldees.length} cliente(s) · ${nonSoldees.length} achat(s)` : nonSoldees.length})</p>}
 
+      {vue === "cliente" && (
         <div className="space-y-2 mb-6">
+          {clientesNonSoldees.length === 0 && <p className="text-sm" style={{ color: "#6B5D52" }}>Aucune vente a credit en attente de reglement.</p>}
+          {clientesNonSoldees.map((g) => {
+            const ouvert = !!ouverts[g.cle];
+            return (
+              <div key={g.cle} className="rounded-xl" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
+                <button type="button" onClick={() => setOuverts({ ...ouverts, [g.cle]: !ouvert })} className="w-full flex items-center justify-between p-4 flex-wrap gap-2 text-left">
+                  <div>
+                    <p className="text-sm font-medium">{g.nom}{g.doublon && <span className="ml-2 text-xs px-2 py-0.5 rounded-full" style={{ background: "#FBF1DC", color: "#8A6A1F" }}>Possible doublon : une autre fiche porte le même nom</span>}</p>
+                    <p className="text-xs" style={{ color: "#6B5D52" }}>{g.telephone ? `${g.telephone} · ` : ""}{g.ventes.length} achat(s) a credit · {[...g.boutiques].join(" + ")} · dernier achat {new Date(g.dernierAchat).toLocaleDateString("fr-FR")}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs" style={{ color: "#6B5D52" }}>Total {fmt(g.total)} F · Verse {fmt(g.paye)} F</p>
+                    <p className="text-sm font-semibold" style={{ color: "#B04A3B" }}>Reste {fmt(g.reste)} F {ouvert ? "▲" : "▼"}</p>
+                  </div>
+                </button>
+                {ouvert && (
+                  <div className="px-4 pb-4 space-y-2" style={{ borderTop: "1px solid #EFE7D9" }}>
+                    {g.ventes.filter((v) => v.resteAPayer > 0 || true).map((v) => (
+                      <div key={v.id} className="pt-3">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <div>
+                            <p className="font-mono text-sm font-medium">{v.numero}</p>
+                            <p className="text-xs" style={{ color: "#6B5D52" }}>{new Date(v.date).toLocaleDateString("fr-FR")} · {v.boutique} · Total {fmt(v.total)} F · Verse {fmt(v.totalPaye)} F</p>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <p className="text-sm font-semibold" style={{ color: v.resteAPayer > 0 ? "#B04A3B" : "#3F6B4A" }}>{v.resteAPayer > 0 ? `Reste ${fmt(v.resteAPayer)} F` : "Soldee"}</p>
+                            {v.resteAPayer > 0 && <button onClick={() => ouvrirReglement(v)} className="px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>Enregistrer un reglement</button>}
+                          </div>
+                        </div>
+                        {(v.paiements || []).length > 0 && (
+                          <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Versements : {v.paiements.map((p) => `${fmt(p.montant)} F${p.createdAt ? ` (${new Date(p.createdAt).toLocaleDateString("fr-FR")})` : ""}`).join(" · ")}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+        <div className="space-y-2 mb-6" style={vue === "cliente" ? { display: "none" } : undefined}>
         {nonSoldees.length === 0 && <p className="text-sm" style={{ color: "#6B5D52" }}>Aucune vente a credit en attente de reglement.</p>}
         {nonSoldees.map((v) => (
           <div key={v.id} className="flex items-center justify-between rounded-xl p-4 flex-wrap gap-2" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>

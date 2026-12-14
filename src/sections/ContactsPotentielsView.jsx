@@ -51,7 +51,7 @@ export default function ContactsPotentielsView() {
     <div className="space-y-4">
       <ErrorBanner error={error} onClose={() => setError("")} />
       <div className="rounded-xl p-4" style={carte}>
-        <p className="text-sm font-medium mb-1">Contacts potentiels</p>
+        <p className="text-sm font-medium mb-1">Prospects</p>
         <p className="text-xs" style={{ color: "#6B5D52" }}>Personnes qui ont écrit à la boutique sur WhatsApp (renseignements, commandes) sans figurer dans la base clientes. Cette liste est séparée de la base clientes ; une personne qui achète passe dans les clientes et n'est plus contactée comme contact potentiel.</p>
         {resume && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3 text-sm">
@@ -60,7 +60,7 @@ export default function ContactsPotentielsView() {
             ))}
           </div>
         )}
-        {resume?.devenuesClientes > 0 && <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>{fmt(resume.devenuesClientes)} contact(s) sont devenus clientes : ils ne recevront plus de campagne « contacts potentiels ».</p>}
+        {resume?.devenuesClientes > 0 && <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>{fmt(resume.devenuesClientes)} prospect(s) sont devenus clientes : ils ne recevront plus de campagne « contacts potentiels ».</p>}
         {resume && resume.total > 0 && <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Par boutique : {Object.entries(resume.parBoutique).map(([k, v]) => `${BOUTIQUES[k] || "Non précisée"} ${fmt(v)}`).join(" · ")}.</p>}
       </div>
 

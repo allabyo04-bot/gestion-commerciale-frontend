@@ -167,12 +167,12 @@ export default function CampagnesView() {
           <div className="mb-3">
             <p className="text-sm font-medium mb-1">Public</p>
             <div className="flex flex-wrap gap-2 items-center">
-              {[["clientes", "Clientes"], ["contacts", "Contacts potentiels"], ["tous", "Les deux"]].map(([id, label]) => (
+              {[["clientes", "Clientes"], ["contacts", "Prospects"], ["tous", "Les deux"]].map(([id, label]) => (
                 <button key={id} onClick={() => setPub(id)} className="px-3 py-1.5 rounded-full text-xs font-medium" style={pub === id ? bouton : { border: "1px solid #DDD3C4", color: "#6B5D52" }}>{label}</button>
               ))}
               {pub !== "clientes" && <label className="text-xs ml-2">Boutique des contacts <select value={boutiqueContacts} onChange={(e) => setBoutiqueContacts(e.target.value)} style={selectStyle}><option value="">Toutes</option><option value="ANGRE">Angré</option><option value="KOUMASSI">Koumassi</option><option value="LES_DEUX">Les deux boutiques</option></select></label>}
             </div>
-            {pub !== "clientes" && <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Les contacts potentiels sont des personnes qui ont écrit à la boutique sans être dans la base clientes. Les critères d'achat ci-dessous ne concernent que les clientes. Pour protéger le compte WhatsApp, le nombre de contacts potentiels est limité chaque jour.</p>}
+            {pub !== "clientes" && <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Les prospects sont des personnes qui ont écrit à la boutique sans être dans la base clientes. Les critères d'achat ci-dessous ne concernent que les clientes. Pour protéger le compte WhatsApp, le nombre de contacts potentiels est limité chaque jour.</p>}
           </div>
         )}
         <p className="text-sm font-medium mb-2">2. Les clientes visées <span className="font-normal text-xs" style={{ color: "#6B5D52" }}>(seules celles qui ont consenti aux offres sont contactées)</span></p>
@@ -187,9 +187,9 @@ export default function CampagnesView() {
         <button onClick={() => calculer()} disabled={enCours || !modele} className="mt-3 px-4 py-2 rounded-lg text-sm font-medium" style={{ ...bouton, opacity: enCours ? 0.6 : 1 }}>Calculer combien de clientes seront touchées</button>
         {apercu && (
           <div className="mt-3 text-sm space-y-1">
-            {apercu.public === "contacts" ? <p>{fmt(apercu.cibles)} contact(s) potentiel(s) enregistré(s){apercu.contactsDevenusClientes ? `, dont ${fmt(apercu.contactsDevenusClientes)} sont devenues clientes (ignorés)` : ""}.</p>
+            {apercu.public === "contacts" ? <p>{fmt(apercu.cibles)} prospect(s) enregistré(s){apercu.contactsDevenusClientes ? `, dont ${fmt(apercu.contactsDevenusClientes)} sont devenues clientes (ignorés)` : ""}.</p>
               : <p>{fmt(apercu.public === "tous" ? apercu.cibles : apercu.cibles)} {apercu.public === "tous" ? "destinataire(s) possible(s) (clientes + contacts)" : "cliente(s) correspondent aux critères"}, dont <b>{fmt(apercu.consentantes)}</b> {apercu.public === "tous" ? "clientes consentantes ou contacts" : "ont consenti aux offres"}.</p>}
-            {apercu.public && apercu.public !== "clientes" && <p>Dont à envoyer : <b>{fmt(apercu.clientesAEnvoyer)}</b> cliente(s) et <b>{fmt(apercu.contactsAEnvoyer)}</b> contact(s) potentiel(s). Contacts potentiels autorisés aujourd'hui : {fmt(apercu.resteContactsAujourdhui)} sur {fmt(apercu.plafondContactsJour)}.</p>}
+            {apercu.public && apercu.public !== "clientes" && <p>Dont à envoyer : <b>{fmt(apercu.clientesAEnvoyer)}</b> cliente(s) et <b>{fmt(apercu.contactsAEnvoyer)}</b> prospect(s). Contacts potentiels autorisés aujourd'hui : {fmt(apercu.resteContactsAujourdhui)} sur {fmt(apercu.plafondContactsJour)}.</p>}
             <p>{fmt(apercu.avecNumero)} ont un numéro valide{apercu.dejaContactees ? `, ${fmt(apercu.dejaContactees)} ont déjà reçu ce message récemment (elles sont ignorées)` : ""}.</p>
             <p>À envoyer : <b>{fmt(apercu.aEnvoyer)}</b>. Maximum autorisé aujourd'hui : {fmt(apercu.resteAujourdhui)} (déjà {fmt(apercu.envoyesAujourdhui)} sur {fmt(apercu.plafondJour)}).</p>
             {apercu.exemple && <p className="text-xs whitespace-pre-line p-3 rounded-lg mt-2" style={{ background: "#F7F2EA", color: "#4A3F37" }}><b>Exemple pour {apercu.exemple.prenom} :</b>{"\n"}{apercu.exemple.message}</p>}

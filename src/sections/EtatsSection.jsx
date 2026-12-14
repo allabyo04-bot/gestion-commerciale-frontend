@@ -254,7 +254,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
     ...(estAdmin && lot3 ? [{ id: "paires-collection", label: "Paires vendues par collection", icon: Footprints }, { id: "pointures-marque", label: "Pointures par marque", icon: Footprints }, { id: "meilleurs-mois", label: "Meilleurs mois", icon: Calendar }, { id: "habitudes", label: "Habitudes des clientes", icon: Heart }] : []),
     ...(estAdmin && fonctions.pilotage ? [{ id: "pilotage", label: "Pilotage du mois", icon: Calendar }] : []),
     ...(estAdmin && fonctions.campagnes ? [{ id: "campagnes", label: "Campagnes WhatsApp", icon: BellRing }, { id: "messages-wa", label: "Messages WhatsApp envoyés", icon: BellRing }] : []),
-    ...(estAdmin && fonctions.contactsPotentiels ? [{ id: "contacts-potentiels", label: "Contacts potentiels", icon: BellRing }] : []),
+    ...(estAdmin && fonctions.contactsPotentiels ? [{ id: "contacts-potentiels", label: "Prospects", icon: BellRing }] : []),
     // Suivi des clientes — caché tant que SUIVI_CLIENTES_ACTIF est à false, réservé à l'administratrice
     ...(estAdmin && SUIVI_CLIENTES_ACTIF ? [
       { id: "paires", label: "Paires par marque", icon: Footprints },
