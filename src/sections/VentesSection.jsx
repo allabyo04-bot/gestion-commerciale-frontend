@@ -1005,18 +1005,27 @@ const totalPayeRecu = vente.paiements.reduce((s, p) => s + p.montant, 0);
             {paiementsRecu.filter((p) => p.mode !== "bon_achat" && p.mode !== "avoir").map((p) => (
               <div key={p.id} className="mb-2">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span>{libelleMode(p.mode)} · <b>{fmt(p.montant)} F</b></span>
+                  <span>Moyen de paiement actuel : <b>{libelleMode(p.mode)}</b> · <b>{fmt(p.montant)} F</b></span>
                   {correction.id !== p.id && <button onClick={() => setCorrection({ id: p.id, mode: "", motif: "", enCours: false, message: null })} className="px-2 py-1 rounded-lg" style={{ border: "1px solid #DDD3C4", background: "#fff" }}>Corriger</button>}
                 </div>
                 {correction.id === p.id && (
                   <div className="mt-2 space-y-2">
-                    <select value={correction.mode} onChange={(e) => setCorrection({ ...correction, mode: e.target.value })} style={{ ...inputStyle, marginTop: 0 }}>
+                    <select value={correction.mode} onChange={(e) => setCorrection({ ...correction, mode: e.target.value, confirmer: false })} style={{ ...inputStyle, marginTop: 0 }}>
                       <option value="">Bon moyen de paiement…</option>
                       {MODES_CORRIGEABLES.filter((m) => m.id !== p.mode).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                     </select>
                     <input value={correction.motif} onChange={(e) => setCorrection({ ...correction, motif: e.target.value })} placeholder="Motif (facultatif)" style={{ ...inputStyle, marginTop: 0 }} />
+                    {correction.confirmer && correction.mode && (
+                      <div className="p-2 rounded-lg text-xs" style={{ background: "#FFF4E5", border: "1px solid #F0D4A8", color: "#7A4A12" }}>
+                        Confirmez-vous le changement de <b>{libelleMode(p.mode)}</b> vers <b>{libelleMode(correction.mode)}</b> pour <b>{fmt(p.montant)} F</b> ? La fermeture de caisse sera recalculée.
+                      </div>
+                    )}
                     <div className="flex gap-2">
-                      <button onClick={enregistrerCorrection} disabled={!correction.mode || correction.enCours} className="px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC", opacity: !correction.mode || correction.enCours ? 0.5 : 1 }}>{correction.enCours ? "Enregistrement…" : "Enregistrer la correction"}</button>
+                      {!correction.confirmer ? (
+                        <button onClick={() => setCorrection((c) => ({ ...c, confirmer: true }))} disabled={!correction.mode} className="px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC", opacity: !correction.mode ? 0.5 : 1 }}>Enregistrer la correction</button>
+                      ) : (
+                        <button onClick={enregistrerCorrection} disabled={!correction.mode || correction.enCours} className="px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC", opacity: !correction.mode || correction.enCours ? 0.5 : 1 }}>{correction.enCours ? "Enregistrement…" : "Oui, confirmer"}</button>
+                      )}
                       <button onClick={() => setCorrection({ id: null, mode: "", motif: "", enCours: false, message: null })} className="px-3 py-1.5 rounded-lg text-xs" style={{ border: "1px solid #DDD3C4" }}>Annuler</button>
                     </div>
                   </div>
