@@ -479,6 +479,7 @@ creditListe: (params = {}) => {
     },
     reglement: (id, data) => request(`/api/ventes/${id}/reglement`, { method: "POST", body: data }),
     annuler: (id, data) => request(`/api/ventes/${id}/annuler`, { method: "POST", body: data }),
+    corrigerModePaiement: (paiementId, data) => request(`/api/ventes/paiements/${paiementId}/mode`, { method: "PUT", body: data }),
   },
   ventesAttente: {
     list: (boutique) => request(`/api/ventes-attente${boutique ? `?boutique=${encodeURIComponent(boutique)}` : ""}`),

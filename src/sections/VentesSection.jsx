@@ -791,7 +791,7 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
       </div>
       )}
 
-      {receipt && <ReceiptModal vente={receipt} onClose={() => setReceipt(null)} />}
+      {receipt && <ReceiptModal vente={receipt} onClose={() => setReceipt(null)} onCorrige={load} />}
 
       {venteAAnnuler && (
         <div className="fixed inset-0 flex items-center justify-center p-4 z-10" style={{ background: "rgba(43,35,32,0.45)" }}>
@@ -857,8 +857,23 @@ function FicheNouvelleCliente({ nc, onChange, modeVente }) {
   );
 }
 
-export function ReceiptModal({ vente, onClose }) {
-  const { fonctions } = useAuth();
+export function ReceiptModal({ vente, onClose, onCorrige }) {
+  const { fonctions, user } = useAuth();
+  const adminRecu = !!user?.role?.systeme;
+  // Correction d'un moyen de paiement saisi par erreur (administratrice seulement) : seul le moyen change, jamais le montant.
+  const [paiementsRecu, setPaiementsRecu] = useState(vente.paiements);
+  const [correction, setCorrection] = useState({ id: null, mode: "", motif: "", enCours: false, message: null });
+  const MODES_CORRIGEABLES = MODES_PAIEMENT.filter((m) => m.id !== "bon_achat" && m.id !== "avoir");
+  const libelleMode = (id) => MODES_PAIEMENT.find((m) => m.id === id)?.label || id;
+  const enregistrerCorrection = async () => {
+    setCorrection((c) => ({ ...c, enCours: true, message: null }));
+    try {
+      await api.ventes.corrigerModePaiement(correction.id, { mode: correction.mode, motif: correction.motif });
+      setPaiementsRecu((liste) => liste.map((p) => (p.id === correction.id ? { ...p, mode: correction.mode } : p)));
+      setCorrection({ id: null, mode: "", motif: "", enCours: false, message: { ok: true, texte: "Moyen de paiement corrigé. La fermeture de caisse est à jour." } });
+      if (onCorrige) onCorrige();
+    } catch (e) { setCorrection((c) => ({ ...c, enCours: false, message: { ok: false, texte: e.message } })); }
+  };
   const lot1 = !!fonctions.lot1;
   const infos = INFOS_BOUTIQUE[vente.boutique] || {};
 const totalPayeRecu = vente.paiements.reduce((s, p) => s + p.montant, 0);
@@ -975,7 +990,7 @@ const totalPayeRecu = vente.paiements.reduce((s, p) => s + p.montant, 0);
           </div>
         )}
         <div className="mt-2 space-y-1">
-          {vente.paiements.map((p) => <div key={p.id} className="flex justify-between gap-2 text-xs" style={{ color: "#6B5D52" }}><span>{MODES_PAIEMENT.find((m) => m.id === p.mode)?.label}</span><span className="whitespace-nowrap">{fmt(p.montant)} F</span></div>)}
+          {paiementsRecu.map((p) => <div key={p.id} className="flex justify-between gap-2 text-xs" style={{ color: "#6B5D52" }}><span>{MODES_PAIEMENT.find((m) => m.id === p.mode)?.label}</span><span className="whitespace-nowrap">{fmt(p.montant)} F</span></div>)}
           {vente.monnaieRendue > 0 && <div className="flex justify-between gap-2 text-xs font-medium" style={{ color: "#3F6B4A" }}><span>Monnaie rendue</span><span className="whitespace-nowrap">{fmt(vente.monnaieRendue)} F</span></div>}
         </div>
 
@@ -983,6 +998,34 @@ const totalPayeRecu = vente.paiements.reduce((s, p) => s + p.montant, 0);
           <p className="text-xs text-center whitespace-pre-line leading-relaxed" style={{ color: "#6B5D52" }}>{MESSAGE_FIN_TICKET}</p>
         </div>
 
+        {adminRecu && vente.statut !== "Annulee" && paiementsRecu.some((p) => p.mode !== "bon_achat" && p.mode !== "avoir") && (
+          <div className="no-print mt-4 p-3 rounded-lg text-sm" style={{ background: "#FBF6EC", border: "1px solid #EAD9B8", fontFamily: "'Inter', sans-serif" }}>
+            <p className="font-medium mb-2" style={{ color: "#7A5A12" }}>Corriger un moyen de paiement</p>
+            <p className="text-xs mb-2" style={{ color: "#6B5D52" }}>Si la caissière s'est trompée (par exemple Wave au lieu de MTN Money), choisissez le bon moyen. Le montant ne change pas ; la fermeture de caisse se met à jour et la correction est notée dans le journal d'audit.</p>
+            {paiementsRecu.filter((p) => p.mode !== "bon_achat" && p.mode !== "avoir").map((p) => (
+              <div key={p.id} className="mb-2">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span>{libelleMode(p.mode)} · <b>{fmt(p.montant)} F</b></span>
+                  {correction.id !== p.id && <button onClick={() => setCorrection({ id: p.id, mode: "", motif: "", enCours: false, message: null })} className="px-2 py-1 rounded-lg" style={{ border: "1px solid #DDD3C4", background: "#fff" }}>Corriger</button>}
+                </div>
+                {correction.id === p.id && (
+                  <div className="mt-2 space-y-2">
+                    <select value={correction.mode} onChange={(e) => setCorrection({ ...correction, mode: e.target.value })} style={{ ...inputStyle, marginTop: 0 }}>
+                      <option value="">Bon moyen de paiement…</option>
+                      {MODES_CORRIGEABLES.filter((m) => m.id !== p.mode).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                    </select>
+                    <input value={correction.motif} onChange={(e) => setCorrection({ ...correction, motif: e.target.value })} placeholder="Motif (facultatif)" style={{ ...inputStyle, marginTop: 0 }} />
+                    <div className="flex gap-2">
+                      <button onClick={enregistrerCorrection} disabled={!correction.mode || correction.enCours} className="px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC", opacity: !correction.mode || correction.enCours ? 0.5 : 1 }}>{correction.enCours ? "Enregistrement…" : "Enregistrer la correction"}</button>
+                      <button onClick={() => setCorrection({ id: null, mode: "", motif: "", enCours: false, message: null })} className="px-3 py-1.5 rounded-lg text-xs" style={{ border: "1px solid #DDD3C4" }}>Annuler</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+            {correction.message && <p className="text-xs mt-1" style={{ color: correction.message.ok ? "#3F6B4A" : "#B04A3B" }}>{correction.message.texte}</p>}
+          </div>
+        )}
         {vente.ficheCliente?.carteDejaAttribuee && (
           <div className="no-print mt-4 p-2 rounded-lg text-xs" style={{ background: "#FFF4E5", border: "1px solid #F0D4A8", color: "#7A4A12", fontFamily: "'Inter', sans-serif" }}>
             Carte enregistrée : <b>{vente.ficheCliente.carteDejaAttribuee}</b>. Carte saisie : <b>{vente.ficheCliente.carteSaisie}</b>, non retenue. Djenie en est informée dans le journal d'audit.

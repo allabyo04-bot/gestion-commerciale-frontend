@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { fmt } from "../constants.js";
 import { ErrorBanner, selectStyle } from "../components/Shared.jsx";
 
-// Contacts potentiels (administratrice, interrupteur « contactsPotentiels ») : personnes qui ont écrit à la boutique sur WhatsApp
+// Contacts potentiels (administratrice, interrupteur « contactsPotentiels ») : personnes qui ont contacté Djenie personnellement sur WhatsApp
 // sans être dans la base clientes. Module séparé : import du fichier de contacts, liste, retrait. L'envoi se fait depuis « Campagnes WhatsApp ».
 const carte = { background: "#FFFFFF", border: "1px solid #EAE1D2" };
 const bouton = { background: "#8C3B2E", color: "#FBF3EC" };
@@ -52,7 +52,7 @@ export default function ContactsPotentielsView() {
       <ErrorBanner error={error} onClose={() => setError("")} />
       <div className="rounded-xl p-4" style={carte}>
         <p className="text-sm font-medium mb-1">Prospects</p>
-        <p className="text-xs" style={{ color: "#6B5D52" }}>Personnes qui ont écrit à la boutique sur WhatsApp (renseignements, commandes) sans figurer dans la base clientes. Cette liste est séparée de la base clientes ; une personne qui achète passe dans les clientes et n'est plus contactée comme contact potentiel.</p>
+        <p className="text-xs" style={{ color: "#6B5D52" }}>Personnes qui ont contacté Djenie personnellement sur WhatsApp (renseignements, commandes…) sans figurer dans la base clientes. Cette liste est séparée de la base clientes ; une personne qui achète passe dans les clientes et n'est plus contactée comme contact potentiel.</p>
         {resume && (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-3 text-sm">
             {[["Contacts enregistrés", resume.total], ["Jamais contactés", resume.parEtat?.jamais ?? 0], ["Contactés, sans réponse", resume.parEtat?.contacte ?? 0], ["Ont répondu", resume.parEtat?.repondu ?? 0], ["Devenus clientes", resume.parEtat?.cliente ?? 0], ["Ont répondu STOP", resume.refus]].map(([t, v]) => (

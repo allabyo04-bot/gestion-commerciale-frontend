@@ -172,7 +172,7 @@ export default function CampagnesView() {
               ))}
               {pub !== "clientes" && <label className="text-xs ml-2">Boutique des contacts <select value={boutiqueContacts} onChange={(e) => setBoutiqueContacts(e.target.value)} style={selectStyle}><option value="">Toutes</option><option value="ANGRE">Angré</option><option value="KOUMASSI">Koumassi</option><option value="LES_DEUX">Les deux boutiques</option></select></label>}
             </div>
-            {pub !== "clientes" && <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Les prospects sont des personnes qui ont écrit à la boutique sans être dans la base clientes. Les critères d'achat ci-dessous ne concernent que les clientes. Pour protéger le compte WhatsApp, le nombre de contacts potentiels est limité chaque jour.</p>}
+            {pub !== "clientes" && <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Les prospects sont des personnes qui ont contacté Djenie personnellement sans être dans la base clientes. Les critères d'achat ci-dessous ne concernent que les clientes. Pour protéger le compte WhatsApp, le nombre de contacts potentiels est limité chaque jour.</p>}
           </div>
         )}
         <p className="text-sm font-medium mb-2">2. Les clientes visées <span className="font-normal text-xs" style={{ color: "#6B5D52" }}>(seules celles qui ont consenti aux offres sont contactées)</span></p>
