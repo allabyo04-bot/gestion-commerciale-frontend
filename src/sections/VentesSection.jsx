@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { usePointures } from "../publics.js";
 import { BOUTIQUES, POINTURES, CIVILITES, MOIS, JOURS, COMMUNES, MODES_VENTE, MODES_PAIEMENT, INFOS_BOUTIQUE, MESSAGE_FIN_TICKET, PAYS_INDICATIF, FIDELITE_ACTIF, libelleModeVente, fmt } from "../constants.js";
 import { Field, ErrorBanner, inputStyle } from "../components/Shared.jsx";
+import ControleReglement from "../components/ControleReglement.jsx";
 import { DestinationExpedition } from "../components/LieuxChamps.jsx";
 
 function uid() { return `tmp_${Date.now()}_${Math.floor(Math.random() * 10000)}`; }
@@ -737,6 +738,7 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(43,35,32,0.6)" }}>
                   <div className="rounded-2xl p-6 w-full max-w-2xl max-h-[92vh] overflow-y-auto" style={{ background: "#FFFDF9" }}>
                     <p className="font-display text-xl font-semibold mb-1">Contrôlez les paiements de la cliente</p>
+                    <div className="rounded-lg px-3 py-2 mb-3 text-sm font-bold text-center" style={typeVente === "Credit" ? { background: "#FBEAE7", color: "#8C3B2E", border: "2px solid #8C3B2E" } : { background: "#E3F1E6", color: "#2F5A3A", border: "2px solid #2F5A3A" }}>{typeVente === "Credit" ? "VENTE À CRÉDIT — la cliente paiera le reste plus tard" : "VENTE AU COMPTANT — payée en totalité maintenant"}</div>
                     <p className="text-sm mb-4" style={{ color: "#6B5D52" }}>Vérifiez que chaque montant est bien arrivé par le bon moyen de paiement. Si ce n'est pas le cas, changez-le ici avant de valider.</p>
                     <div className="space-y-3">
                       {paiements.length === 0 && <p className="text-sm p-3 rounded-lg" style={{ background: "#F3F0EA" }}>Vente à crédit : aucun paiement encaissé maintenant.</p>}
@@ -2025,6 +2027,8 @@ function regrouperCreditsParCliente(ventes) {
 }
 
 function CreditSection({ estAdmin, onDone }) {
+  const { fonctions: fonctionsCredit } = useAuth();
+  const [controleReg, setControleReg] = useState(false);
   const [ventesCredit, setVentesCredit] = useState([]);
   const [boutiqueFiltre, setBoutiqueFiltre] = useState("");
   const [chargement, setChargement] = useState(true);
@@ -2197,8 +2201,12 @@ function CreditSection({ estAdmin, onDone }) {
                 }} style={inputStyle} />
               </Field>
             )}
-            <button onClick={enregistrerReglement} className="mt-4 w-full px-4 py-2.5 rounded-lg text-sm font-medium" style={{ background: "#3F6B4A", color: "#F3F7F3" }}>Valider le reglement</button>
+            <button onClick={() => { if (!montant || Number(montant) <= 0) { setError("Le montant doit etre positif."); return; } if (fonctionsCredit.controlePaiements) { setError(""); setControleReg(true); } else enregistrerReglement(); }} className="mt-4 w-full px-4 py-2.5 rounded-lg text-sm font-medium" style={{ background: "#3F6B4A", color: "#F3F7F3" }}>Valider le reglement</button>
           </div>
+          {controleReg && (
+            <ControleReglement titre={`Règlement de la vente ${venteSel.numero}`} mode={mode} montant={montant} resteApres={Math.max(0, venteSel.resteAPayer - (Number(montant) || 0))}
+              onChangerMode={(m) => setMode(m)} onRetour={() => setControleReg(false)} onConfirmer={() => { setControleReg(false); enregistrerReglement(); }} />
+          )}
         </div>
       )}
 
@@ -2251,6 +2259,8 @@ function RecuReglementModal({ recu, onClose }) {
 }
 
 function CreancesHistoriquesSection({ boutique, clients, estAdmin, onDone }) {
+  const { fonctions: fonctionsCreance } = useAuth();
+  const [controleReg, setControleReg] = useState(false);
   const [creances, setCreances] = useState([]);
   const [chargement, setChargement] = useState(true);
   const [error, setError] = useState("");
@@ -2408,8 +2418,12 @@ function CreancesHistoriquesSection({ boutique, clients, estAdmin, onDone }) {
             <Field label="Montant (F CFA)">
               <input type="number" min="0" max={creanceSel.resteAPayer} value={montant} onChange={(e) => setMontant(e.target.value)} style={inputStyle} />
             </Field>
-            <button onClick={enregistrerReglement} className="mt-4 w-full px-4 py-2.5 rounded-lg text-sm font-medium" style={{ background: "#3F6B4A", color: "#F3F7F3" }}>Valider le reglement</button>
+            <button onClick={() => { if (!montant || Number(montant) <= 0) { setError("Le montant doit etre positif."); return; } if (fonctionsCreance.controlePaiements) { setError(""); setControleReg(true); } else enregistrerReglement(); }} className="mt-4 w-full px-4 py-2.5 rounded-lg text-sm font-medium" style={{ background: "#3F6B4A", color: "#F3F7F3" }}>Valider le reglement</button>
           </div>
+          {controleReg && (
+            <ControleReglement titre={"Règlement d'une créance historique"} mode={mode} montant={montant} resteApres={Math.max(0, creanceSel.resteAPayer - (Number(montant) || 0))}
+              onChangerMode={(m) => setMode(m)} onRetour={() => setControleReg(false)} onConfirmer={() => { setControleReg(false); enregistrerReglement(); }} />
+          )}
         </div>
       )}
 
