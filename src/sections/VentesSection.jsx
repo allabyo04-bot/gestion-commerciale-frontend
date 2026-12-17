@@ -272,7 +272,11 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
     } catch (e) { setError(e.message); } finally { setRemiseChargement(false); }
   };
 
-  const validerVente = async () => {
+  // Écran de contrôle des paiements (interrupteur « controlePaiements ») : la caissière confirme ou change les moyens de paiement avant la validation.
+  const [controleOuvert, setControleOuvert] = useState(false);
+  const controleInitial = useRef({});
+  const couleurMode = (id) => ({ especes: ["#E3F1E6", "#2F5A3A"], wave: ["#D9ECFB", "#0B5FA5"], mtn_money: ["#FFF1B8", "#6B5300"], orange_money: ["#FFE0C2", "#9A4A00"], moov_money: ["#D6F0F0", "#0B6B6D"], carte: ["#E8E0F4", "#4E3A86"] }[id] || ["#EFE7D9", "#6B5D52"]);
+  const validerVente = async (controleFait = false) => {
     if (lignes.length === 0 && cartesCadeauxPanier.length === 0) { setError("Ajoute au moins un article ou une carte cadeau a la vente."); return; }
     if (modeVente === "Boutique" && !vendeurId) { setError("Choisis le vendeur qui a realise cette vente."); return; }
     if (nouvelleCliente && /^[\d\s+().-]+$/.test((nouvelleCliente.nom || "").trim()) && (nouvelleCliente.nom || "").replace(/\D/g, "").length >= 7) { setError("La case Nom contient un numéro : écris le nom de la cliente (ou laisse vide si tu ne le connais pas)."); return; }
@@ -280,6 +284,14 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
     if (typeVente === "Credit" && !clientId && !nouvelleCliente) { setError("Un client est obligatoire pour une vente a credit."); return; }
     if (modeVente === "Expédition" && (!expeditionZone || !expeditionLieu.trim())) { setError("Précise la destination de l'expédition (en Côte d'Ivoire : la ville ; hors Côte d'Ivoire : le pays)."); return; }
     if (typeVente === "Comptant" && totalPaye < totalNet) { setError("Le total paye est inferieur au total de la vente."); return; }
+    if (fonctions.controlePaiements && controleFait !== true) {
+      controleInitial.current = { ...Object.fromEntries(paiements.map((p) => [p.id, p.mode])), ...controleInitial.current };
+      setError(""); setControleOuvert(true);
+      return;
+    }
+    const controleModifs = fonctions.controlePaiements
+      ? paiements.filter((p) => controleInitial.current[p.id] && controleInitial.current[p.id] !== p.mode).map((p) => ({ de: MODES_PAIEMENT.find((m) => m.id === controleInitial.current[p.id])?.label || controleInitial.current[p.id], vers: MODES_PAIEMENT.find((m) => m.id === p.mode)?.label || p.mode, montant: Number(p.montant) || 0 }))
+      : [];
     try {
       const vente = await api.ventes.create({
         boutique, vendeurId, modeVente, typeVente, clientId: clientId || null,
@@ -294,8 +306,10 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
         lignes: lignes.map(({ articleId, pointure, quantite }) => ({ articleId, pointure, quantite })),
         cartesCadeauxAEmettre: cartesCadeauxPanier.map(({ numero }) => ({ numero })),
         paiements: paiements.map((p) => ({ mode: p.mode, montant: Number(p.montant), carteNumero: (p.mode === "bon_achat" || p.mode === "avoir") ? p.carteNumero : undefined })),
+        controleModifs: controleModifs.length ? controleModifs : undefined,
       });
       setReceipt(vente);
+      controleInitial.current = {};
       resetVente();
       setError(""); setCarteConflit(null);
       load();
@@ -717,8 +731,49 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
               <div className="flex gap-2 mt-4">
                 <button onClick={annulerVenteEnCours} disabled={lignes.length === 0} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium" style={{ border: "1px solid #B04A3B", color: "#B04A3B" }}><XCircle size={16} /> Annuler</button>
                 <button onClick={mettreEnAttente} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}><PauseCircle size={16} /> Mettre en attente</button>
-                <button onClick={validerVente} className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium" style={{ background: "#3F6B4A", color: "#F3F7F3" }}>Valider la vente</button>
+                <button onClick={() => validerVente(false)} className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium" style={{ background: "#3F6B4A", color: "#F3F7F3" }}>Valider la vente</button>
               </div>
+              {controleOuvert && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(43,35,32,0.6)" }}>
+                  <div className="rounded-2xl p-6 w-full max-w-2xl max-h-[92vh] overflow-y-auto" style={{ background: "#FFFDF9" }}>
+                    <p className="font-display text-xl font-semibold mb-1">Contrôlez les paiements de la cliente</p>
+                    <p className="text-sm mb-4" style={{ color: "#6B5D52" }}>Vérifiez que chaque montant est bien arrivé par le bon moyen de paiement. Si ce n'est pas le cas, changez-le ici avant de valider.</p>
+                    <div className="space-y-3">
+                      {paiements.length === 0 && <p className="text-sm p-3 rounded-lg" style={{ background: "#F3F0EA" }}>Vente à crédit : aucun paiement encaissé maintenant.</p>}
+                      {paiements.map((p) => {
+                        const [fond, texte] = couleurMode(p.mode);
+                        const libre = p.mode === "bon_achat" || p.mode === "avoir";
+                        return (
+                          <div key={p.id} className="rounded-xl p-4" style={{ background: fond, border: `2px solid ${texte}` }}>
+                            <div className="flex items-center justify-between gap-3 flex-wrap">
+                              <span className="font-display font-bold" style={{ color: texte, fontSize: "22px" }}>{MODES_PAIEMENT.find((m) => m.id === p.mode)?.label}</span>
+                              <span className="font-display font-bold" style={{ color: texte, fontSize: "22px" }}>{fmt(Number(p.montant) || 0)} F</span>
+                            </div>
+                            {!libre && (
+                              <div className="mt-3 flex items-center gap-2">
+                                <span className="text-xs" style={{ color: texte }}>Ce n'est pas le bon moyen ? Changer pour :</span>
+                                <select value={p.mode} onChange={(e) => updatePaiement(p.id, { mode: e.target.value })} style={{ ...inputStyle, marginTop: 0, width: "auto" }}>
+                                  {MODES_PAIEMENT.filter((m) => m.id !== "bon_achat" && m.id !== "avoir").map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                                </select>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-4 text-sm space-y-1">
+                      <div className="flex justify-between"><span style={{ color: "#6B5D52" }}>Total de la vente</span><span className="font-mono font-semibold">{fmt(totalNet)} F</span></div>
+                      <div className="flex justify-between"><span style={{ color: "#6B5D52" }}>Total encaissé</span><span className="font-mono font-semibold">{fmt(totalPaye)} F</span></div>
+                      {reste < 0 && <div className="flex justify-between"><span style={{ color: "#3F6B4A" }}>Monnaie à rendre</span><span className="font-mono font-semibold" style={{ color: "#3F6B4A" }}>{fmt(-reste)} F</span></div>}
+                    </div>
+                    <p className="text-sm font-medium mt-4">Le paiement de la cliente est-il bien celui indiqué ci-dessus ?</p>
+                    <div className="flex gap-2 mt-3 flex-wrap">
+                      <button onClick={() => { setControleOuvert(false); validerVente(true); }} className="flex-1 px-4 py-3 rounded-lg text-sm font-semibold" style={{ background: "#3F6B4A", color: "#F3F7F3", minWidth: "200px" }}>Oui, tout est correct — valider la vente</button>
+                      <button onClick={() => setControleOuvert(false)} className="px-4 py-3 rounded-lg text-sm" style={{ border: "1px solid #DDD3C4" }}>Retour à la caisse</button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

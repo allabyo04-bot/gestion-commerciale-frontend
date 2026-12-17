@@ -7,6 +7,7 @@ import { ErrorBanner } from "../components/Shared.jsx";
 
 const ACTION_LABELS = {
   PAIEMENT_MODE_CORRIGE: "Moyen de paiement corrigé",
+  PAIEMENT_CORRIGE_AU_CONTROLE: "Moyen de paiement changé au contrôle",
   PRIX_MODIFIE: "Prix modifié",
   SUPPRESSION: "Suppression",
   CONNEXION: "Connexion",
@@ -26,6 +27,7 @@ const ACTION_LABELS = {
 };
 const ACTION_COLORS = {
   PAIEMENT_MODE_CORRIGE: { fg: "#A8823D", bg: "#FBF3E3" },
+  PAIEMENT_CORRIGE_AU_CONTROLE: { fg: "#A8823D", bg: "#FBF3E3" },
   PRIX_MODIFIE: { fg: "#A8823D", bg: "#FBF3E3" },
   SUPPRESSION: { fg: "#B04A3B", bg: "#FBEAE7" },
   CONNEXION: { fg: "#3F6B4A", bg: "#E9F0EA" },
