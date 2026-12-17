@@ -929,9 +929,21 @@ export function ReceiptModal({ vente, onClose, onCorrige }) {
       if (onCorrige) onCorrige();
     } catch (e) { setCorrection((c) => ({ ...c, enCours: false, message: { ok: false, texte: e.message } })); }
   };
+  // Vente à crédit : retrait d'un paiement saisi à tort (administratrice) — la vente redevient due pour ce montant.
+  const [retrait, setRetrait] = useState({ id: null, motif: "", enCours: false });
+  const retirerPaiement = async () => {
+    setRetrait((r) => ({ ...r, enCours: true }));
+    try {
+      await api.ventes.retirerPaiement(retrait.id, { motif: retrait.motif });
+      setPaiementsRecu((liste) => liste.filter((p) => p.id !== retrait.id));
+      setRetrait({ id: null, motif: "", enCours: false });
+      setCorrection({ id: null, mode: "", motif: "", enCours: false, message: { ok: true, texte: "Paiement retiré : la vente est de nouveau à crédit pour ce montant." } });
+      if (onCorrige) onCorrige();
+    } catch (e) { setRetrait((r) => ({ ...r, enCours: false })); setCorrection((c) => ({ ...c, message: { ok: false, texte: e.message } })); }
+  };
   const lot1 = !!fonctions.lot1;
   const infos = INFOS_BOUTIQUE[vente.boutique] || {};
-const totalPayeRecu = vente.paiements.reduce((s, p) => s + p.montant, 0);
+const totalPayeRecu = paiementsRecu.reduce((s, p) => s + p.montant, 0);
   const [fideliteRecu, setFideliteRecu] = useState(null);
   useEffect(() => {
     if (!FIDELITE_ACTIF || !vente.client?.id) return;
@@ -1053,7 +1065,7 @@ const totalPayeRecu = vente.paiements.reduce((s, p) => s + p.montant, 0);
           <p className="text-xs text-center whitespace-pre-line leading-relaxed" style={{ color: "#6B5D52" }}>{MESSAGE_FIN_TICKET}</p>
         </div>
 
-        {adminRecu && vente.statut !== "Annulee" && paiementsRecu.some((p) => p.mode !== "bon_achat" && p.mode !== "avoir") && (
+        {adminRecu && vente.statut !== "Annulee" && (paiementsRecu.some((p) => p.mode !== "bon_achat" && p.mode !== "avoir") || correction.message) && (
           <div className="no-print mt-4 p-3 rounded-lg text-sm" style={{ background: "#FBF6EC", border: "1px solid #EAD9B8", fontFamily: "'Inter', sans-serif" }}>
             <p className="font-medium mb-2" style={{ color: "#7A5A12" }}>Corriger un moyen de paiement</p>
             <p className="text-xs mb-2" style={{ color: "#6B5D52" }}>Si la caissière s'est trompée (par exemple Wave au lieu de MTN Money), choisissez le bon moyen. Le montant ne change pas ; la fermeture de caisse se met à jour et la correction est notée dans le journal d'audit.</p>
@@ -1063,6 +1075,19 @@ const totalPayeRecu = vente.paiements.reduce((s, p) => s + p.montant, 0);
                   <span>Moyen de paiement actuel : <b>{libelleMode(p.mode)}</b> · <b>{fmt(p.montant)} F</b></span>
                   {correction.id !== p.id && <button onClick={() => setCorrection({ id: p.id, mode: "", motif: "", enCours: false, message: null })} className="px-2 py-1 rounded-lg" style={{ border: "1px solid #DDD3C4", background: "#fff" }}>Corriger</button>}
                 </div>
+                {vente.typeVente === "Credit" && retrait.id !== p.id && (
+                  <button onClick={() => setRetrait({ id: p.id, motif: "", enCours: false })} className="mt-1 text-xs underline" style={{ color: "#B04A3B" }}>La cliente n'a rien versé : retirer ce paiement</button>
+                )}
+                {retrait.id === p.id && (
+                  <div className="mt-2 p-2 rounded-lg space-y-2" style={{ background: "#FBEDEA", border: "1px solid #E8C4BC" }}>
+                    <p className="text-xs" style={{ color: "#8C3B2E" }}>Ce paiement de <b>{fmt(p.montant)} F</b> sera retiré : la vente redevient due pour ce montant et la caisse du jour diminue d'autant. Opération notée dans le journal d'audit.</p>
+                    <input value={retrait.motif} onChange={(e) => setRetrait({ ...retrait, motif: e.target.value })} placeholder="Motif (obligatoire)" style={{ ...inputStyle, marginTop: 0 }} />
+                    <div className="flex gap-2">
+                      <button onClick={retirerPaiement} disabled={retrait.motif.trim().length < 3 || retrait.enCours} className="px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC", opacity: retrait.motif.trim().length < 3 || retrait.enCours ? 0.5 : 1 }}>{retrait.enCours ? "Retrait…" : "Oui, retirer ce paiement"}</button>
+                      <button onClick={() => setRetrait({ id: null, motif: "", enCours: false })} className="px-3 py-1.5 rounded-lg text-xs" style={{ border: "1px solid #DDD3C4" }}>Annuler</button>
+                    </div>
+                  </div>
+                )}
                 {correction.id === p.id && (
                   <div className="mt-2 space-y-2">
                     <select value={correction.mode} onChange={(e) => setCorrection({ ...correction, mode: e.target.value, confirmer: false })} style={{ ...inputStyle, marginTop: 0 }}>

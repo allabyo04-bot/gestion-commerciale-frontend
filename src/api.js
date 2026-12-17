@@ -479,6 +479,7 @@ creditListe: (params = {}) => {
     },
     reglement: (id, data) => request(`/api/ventes/${id}/reglement`, { method: "POST", body: data }),
     annuler: (id, data) => request(`/api/ventes/${id}/annuler`, { method: "POST", body: data }),
+    retirerPaiement: (paiementId, data) => request(`/api/ventes/paiements/${paiementId}`, { method: "DELETE", body: data }),
     correctionsPaiement: (params) => request(`/api/ventes/corrections-paiement?${new URLSearchParams(params)}`),
     corrigerModePaiement: (paiementId, data) => request(`/api/ventes/paiements/${paiementId}/mode`, { method: "PUT", body: data }),
   },
