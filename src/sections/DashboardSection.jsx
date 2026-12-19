@@ -3,6 +3,7 @@ import { TrendingUp, ShoppingBag, AlertTriangle, CreditCard, Award, Cake, Percen
 import { api } from "../api.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { fmt, MOIS, LIVRAISON_ACTIF, FIDELITE_ACTIF, SUIVI_CLIENTES_ACTIF, BONUS_A_APPELER_ACTIF, MODES_PAIEMENT } from "../constants.js";
+import PilotageView from "./PilotageView.jsx";
 import { EncartPairesParMarque, EncartBonusAAppeler, EncartCanauxVente } from "./SuiviClientesViews.jsx";
 
 const COULEUR = { fond: "#FAF7F2", carte: "#FFFFFF", bordure: "#EAE1D2", texte: "#2B2320", texteDoux: "#6B5D52", accent: "#8C3B2E" };
@@ -33,7 +34,7 @@ function periodeMoisPrecedent() {
   return { dateDebut: `${base}-01`, dateFin: `${base}-${String(jour).padStart(2, "0")}`, jour };
 }
 
-export default function DashboardSection({ onNaviguerVentes, onNaviguerFidelite, onNaviguerEtats } = {}) {
+function AccueilJour({ onNaviguerVentes, onNaviguerFidelite, onNaviguerEtats } = {}) {
   const { user, permissions, fonctions } = useAuth();
   const estAdmin = !!user?.role?.systeme;
   const [objectifMois, setObjectifMois] = useState(null);
@@ -592,6 +593,28 @@ export default function DashboardSection({ onNaviguerVentes, onNaviguerFidelite,
           <p className="text-sm opacity-90 mt-1">{fmt(meilleurVendeur.montant)} F sur {meilleurVendeur.nombre} vente(s)</p>
         </div>
       )}
+    </div>
+  );
+}
+
+// Accueil : pour l'administratrice (interrupteur « pilotage » allumé), deux onglets — la journée et le mois.
+// L'onglet « Ce mois » n'est chargé qu'au premier clic ; l'Accueil du jour reste en place (masqué) pour ne pas se recharger.
+export default function DashboardSection(props) {
+  const { user, fonctions } = useAuth();
+  const estAdmin = !!user?.role?.systeme;
+  const [onglet, setOnglet] = useState("jour");
+  const [moisVu, setMoisVu] = useState(false);
+  if (!(estAdmin && fonctions?.pilotage)) return <AccueilJour {...props} />;
+  const choisir = (o) => { setOnglet(o); if (o === "mois") setMoisVu(true); };
+  const style = (actif) => actif ? { background: "#2B2320", color: "#FBF3EC" } : { border: "1px solid #DDD3C4", color: "#6B5D52" };
+  return (
+    <div>
+      <div className="flex gap-2 mb-4">
+        <button onClick={() => choisir("jour")} className="text-sm px-4 py-1.5 rounded-full font-medium" style={style(onglet === "jour")}>Aujourd'hui</button>
+        <button onClick={() => choisir("mois")} className="text-sm px-4 py-1.5 rounded-full font-medium" style={style(onglet === "mois")}>Ce mois</button>
+      </div>
+      <div style={{ display: onglet === "jour" ? "block" : "none" }}><AccueilJour {...props} /></div>
+      {moisVu && <div style={{ display: onglet === "mois" ? "block" : "none" }}><PilotageView /></div>}
     </div>
   );
 }
