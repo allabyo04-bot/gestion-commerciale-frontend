@@ -155,6 +155,34 @@ export function FichesIncompletes({ lienActif = false }) {
   );
 }
 
+// Fiches dont le téléphone ou le numéro WhatsApp n'a pas la bonne longueur : à corriger dans Clients avant qu'un message échoue.
+export function NumerosSuspects() {
+  const [boutique, setBoutique] = useState("");
+  const [recherche, setRecherche] = useState("");
+  const { d, error, setError } = useEtat(api.etatsClientes.numerosSuspects, "", "", boutique);
+  const q = recherche.trim().toLowerCase();
+  const lignes = d ? d.lignes.filter((l) => !q || (l.nomPrenoms || "").toLowerCase().includes(q) || (l.code || "").toLowerCase().includes(q) || String(l.telephone || "").includes(q)) : [];
+  return (
+    <div>
+      <Filtres {...{ dateDebut: "", setDateDebut: () => {}, dateFin: "", setDateFin: () => {}, boutique, setBoutique, sansDates: true }} />
+      <p className="text-xs mb-3" style={{ color: "#6B5D52" }}>Fiches dont le numéro n'a pas la bonne longueur (10 chiffres en Côte d'Ivoire ; 10 chiffres commençant par 01 au Bénin). Demandez le bon numéro à la cliente, puis corrigez-le dans Clients > Fiche clients : la ligne disparaît de cette liste dès que le numéro est correct.</p>
+      <ErrorBanner error={error} onClose={() => setError("")} />
+      {d && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3"><Chiffre titre="Numéros à corriger" valeur={fmt(d.total)} /><Chiffre titre="Fiches vérifiées" valeur={fmt(d.verifiees)} /></div>
+          <div className="rounded-xl p-4" style={carte}>
+            <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher (nom, fiche ou numéro)" className="mb-3" style={{ ...selectStyle, width: "100%", maxWidth: 360 }} />
+            <Tableau vide={q ? "Aucune fiche ne correspond à cette recherche." : "Tous les numéros ont la bonne longueur."} lignes={lignes} colonnes={[
+              { titre: "Cliente", valeur: (l) => l.nomPrenoms }, { titre: "Fiche", valeur: (l) => <span style={{ color: "#6B5D52" }}>{l.code}</span> },
+              { titre: "Téléphone", valeur: (l) => l.telephone || "—" }, { titre: "WhatsApp", valeur: (l) => l.whatsapp || "—" },
+              { titre: "Pays", valeur: (l) => l.pays || "—" }, { titre: "Problème", valeur: (l) => <span style={{ color: "#A33B2E" }}>{l.problemes.join(" · ")}</span> }]} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // D2 — bonus à consommer / consommés, et leur coût.
 export function EtatBonus() {
   const [dateDebut, setDateDebut] = useState(jourIso(new Date(Date.now() - 30 * 86400000)));

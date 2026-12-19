@@ -105,6 +105,7 @@ export const api = {
   etatsClientes: {
     fichesIncompletes: (params = {}) => request(`/api/etats-clientes/fiches-incompletes?${new URLSearchParams(params)}`),
     bonus: (params = {}) => request(`/api/etats-clientes/bonus?${new URLSearchParams(params)}`),
+    numerosSuspects: (params = {}) => request(`/api/etats-clientes/numeros-suspects?${new URLSearchParams(params)}`),
     nouvellesClientes: (params = {}) => request(`/api/etats-clientes/nouvelles-clientes?${new URLSearchParams(params)}`),
   },
   rh: {

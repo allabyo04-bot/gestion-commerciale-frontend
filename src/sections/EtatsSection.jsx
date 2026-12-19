@@ -9,7 +9,7 @@ import { Statistiques, FraisExpedition } from "./LieuxLivreursView.jsx";
 import { ValeurStock } from "./ValeurStockView.jsx";
 import { PaiementsLivreurs } from "./PaiementsLivreursView.jsx";
 import { SuiviRecusWhatsapp } from "./SuiviRecusWhatsappView.jsx";
-import { FichesIncompletes, EtatBonus, NouvellesClientes } from "./EtatsClientesViews.jsx";
+import { FichesIncompletes, EtatBonus, NouvellesClientes, NumerosSuspects } from "./EtatsClientesViews.jsx";
 import { PointuresParMarque, PairesParCollection, MeilleursMois, HabitudesClientes } from "./AnalysesViews.jsx";
 import CampagnesView from "./CampagnesView.jsx";
 import ContactsPotentielsView from "./ContactsPotentielsView.jsx";
@@ -35,7 +35,7 @@ const GROUPES_ETATS = [
   ["Pilotage", ["pilotage"]],
   ["Ventes", ["date", "mode", "type", "vendeur", "recap", "meilleurs-mois"]],
   ["Livraisons", ["livraisons", "stats-lieux", "exp-ci", "exp-hci", "frais-exp", "paiements-livreurs"]],
-  ["Clientes", ["clients", "nouvelles-cl", "remercier", "relancer", "bonus-etat", "fiches-inc", "habitudes", "campagnes", "messages-wa", "suivi-messages", "contacts-potentiels", "relance-auto"]],
+  ["Clientes", ["clients", "nouvelles-cl", "remercier", "relancer", "bonus-etat", "fiches-inc", "numeros-suspects", "habitudes", "campagnes", "messages-wa", "suivi-messages", "contacts-potentiels", "relance-auto"]],
   ["Stock", ["paires", "paires-collection", "pointures-marque", "valeur-stock"]],
   ["Contrôle", ["audit", "corrections-paiement", "suivi-recus-wa"]],
 ];
@@ -255,7 +255,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
     // Lot 7 (I1) : valeur du stock au prix d'achat et de vente, marge
     ...(estAdmin && user?.accesFinances !== false && lot7 ? [{ id: "valeur-stock", label: "Valeur du stock et marge", icon: Store }] : []),
     // Lot 2 (C1, D2, D3) : états sur les clientes et la fidélité
-    ...(estAdmin && lot2 ? [{ id: "fiches-inc", label: "Fiches incomplètes", icon: Heart }, { id: "bonus-etat", label: "Bonus", icon: Award }, { id: "nouvelles-cl", label: "Nouvelles clientes", icon: Heart }] : []),
+    ...(estAdmin && lot2 ? [{ id: "fiches-inc", label: "Fiches incomplètes", icon: Heart }, { id: "numeros-suspects", label: "Numéros suspects", icon: Heart }, { id: "bonus-etat", label: "Bonus", icon: Award }, { id: "nouvelles-cl", label: "Nouvelles clientes", icon: Heart }] : []),
     // Lot 3 (F4, F3, G1) : analyses de ventes et de stock
     ...(estAdmin && lot3 ? [{ id: "paires-collection", label: "Paires vendues par collection", icon: Footprints }, { id: "pointures-marque", label: "Pointures par marque", icon: Footprints }, { id: "meilleurs-mois", label: "Meilleurs mois", icon: Calendar }, { id: "habitudes", label: "Habitudes des clientes", icon: Heart }] : []),
     ...(estAdmin && fonctions.pilotage ? [{ id: "pilotage", label: "Pilotage du mois", icon: Calendar }] : []),
@@ -318,7 +318,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
         </div>}
 
         <div className="flex-1 min-w-0">
-      {ongletSuivi || (lot1 && ["stats-lieux", "exp-ci", "exp-hci", "frais-exp"].includes(sousOnglet)) || (lot7 && sousOnglet === "valeur-stock") || (fonctions.recuWhatsapp && sousOnglet === "suivi-recus-wa") || (lot10 && sousOnglet === "paiements-livreurs") || (lot2 && ["fiches-inc", "bonus-etat", "nouvelles-cl"].includes(sousOnglet)) || (lot3 && ONGLETS_LOT3.includes(sousOnglet)) || (fonctions.campagnes && ["campagnes", "messages-wa", "suivi-messages"].includes(sousOnglet)) || (fonctions.contactsPotentiels && sousOnglet === "contacts-potentiels") || (fonctions.controlePaiements && sousOnglet === "corrections-paiement") || (fonctions.relanceAuto && sousOnglet === "relance-auto") || (fonctions.pilotage && sousOnglet === "pilotage") ? (
+      {ongletSuivi || (lot1 && ["stats-lieux", "exp-ci", "exp-hci", "frais-exp"].includes(sousOnglet)) || (lot7 && sousOnglet === "valeur-stock") || (fonctions.recuWhatsapp && sousOnglet === "suivi-recus-wa") || (lot10 && sousOnglet === "paiements-livreurs") || (lot2 && ["fiches-inc", "numeros-suspects", "bonus-etat", "nouvelles-cl"].includes(sousOnglet)) || (lot3 && ONGLETS_LOT3.includes(sousOnglet)) || (fonctions.campagnes && ["campagnes", "messages-wa", "suivi-messages"].includes(sousOnglet)) || (fonctions.contactsPotentiels && sousOnglet === "contacts-potentiels") || (fonctions.controlePaiements && sousOnglet === "corrections-paiement") || (fonctions.relanceAuto && sousOnglet === "relance-auto") || (fonctions.pilotage && sousOnglet === "pilotage") ? (
         <>
           {lot3 && sousOnglet === "paires-collection" && <PairesParCollection />}
           {lot3 && sousOnglet === "pointures-marque" && <PointuresParMarque />}
@@ -332,6 +332,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
           {fonctions.controlePaiements && sousOnglet === "corrections-paiement" && <CorrectionsPaiementView />}
           {fonctions.relanceAuto && sousOnglet === "relance-auto" && <RelanceAutoView />}
           {lot2 && sousOnglet === "fiches-inc" && <FichesIncompletes lienActif={!!fonctions.fichesLiens} />}
+          {lot2 && sousOnglet === "numeros-suspects" && <NumerosSuspects />}
           {lot2 && sousOnglet === "bonus-etat" && <EtatBonus />}
           {lot2 && sousOnglet === "nouvelles-cl" && <NouvellesClientes />}
           {sousOnglet === "stats-lieux" && <Statistiques />}
