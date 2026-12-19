@@ -1273,6 +1273,7 @@ function RetoursSection({ ventes, articles, boutique, onDone }) {
   const [motif, setMotif] = useState("");
   const [montantRembourse, setMontantRembourse] = useState("");
   const [dateValiditeAvoir, setDateValiditeAvoir] = useState("");
+  const dateMaxAvoir = (() => { const d = new Date(); d.setDate(d.getDate() + 60); return d.toISOString().slice(0, 10); })();
   const [paiementsSupplement, setPaiementsSupplement] = useState([{ id: uid(), mode: "especes", montant: "" }]);
   const [error, setError] = useState("");
   const [succes, setSucces] = useState("");
@@ -1349,11 +1350,11 @@ function RetoursSection({ ventes, articles, boutique, onDone }) {
     } catch (e) { setError(e.message); } finally { setRemiseChargement(false); }
   };
 
-  // Un avoir est valable 21 jours par défaut — pré-rempli, mais modifiable au cas par cas.
+  // Un avoir est valable 60 jours (2 mois) au maximum, décision de la direction : pré-rempli à 60 jours, modifiable vers une date plus proche.
   useEffect(() => {
     const doitAvoirUneDate = (type === "Retour" && ligne) || (type === "Echange" && modeEchange === "article" && difference < 0);
     if (doitAvoirUneDate && !dateValiditeAvoir) {
-      const d = new Date(); d.setDate(d.getDate() + 21);
+      const d = new Date(); d.setDate(d.getDate() + 60);
       setDateValiditeAvoir(d.toISOString().slice(0, 10));
     }
   }, [type, ligne, modeEchange, difference]);
@@ -1377,6 +1378,7 @@ function RetoursSection({ ventes, articles, boutique, onDone }) {
       if (!venteChoisie.clientId) { setError("Un client doit etre associe a cette vente pour generer un avoir. Ajoute d'abord le client sur la vente."); return; }
       if (!montantRembourse) { setError("Le montant de l'avoir est obligatoire."); return; }
       if (!dateValiditeAvoir) { setError("La date de validite de l'avoir est obligatoire."); return; }
+      if (dateValiditeAvoir > dateMaxAvoir) { setError("Un avoir est valable 60 jours au maximum."); return; }
     }
     if (type === "Echange") {
       if (!nouvellePointure) { setError("Choisis la pointure du nouvel article."); return; }
@@ -1601,7 +1603,7 @@ function RetoursSection({ ventes, articles, boutique, onDone }) {
                     </div>
                   )}
                   {difference < 0 && (
-                    <Field label="Date de validite de l'avoir"><input type="date" value={dateValiditeAvoir} onChange={(e) => setDateValiditeAvoir(e.target.value)} style={inputStyle} /></Field>
+                    <Field label="Date de validite de l'avoir"><input type="date" value={dateValiditeAvoir} max={dateMaxAvoir} onChange={(e) => setDateValiditeAvoir(e.target.value)} style={inputStyle} /></Field>
                   )}
                 </div>
               )}
@@ -1616,7 +1618,7 @@ function RetoursSection({ ventes, articles, boutique, onDone }) {
               )}
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Montant de l'avoir (F CFA)"><input type="number" min="0" value={montantRembourse} onChange={(e) => setMontantRembourse(e.target.value)} style={inputStyle} /></Field>
-                <Field label="Date de validite de l'avoir"><input type="date" value={dateValiditeAvoir} onChange={(e) => setDateValiditeAvoir(e.target.value)} style={inputStyle} /></Field>
+                <Field label="Date de validite de l'avoir"><input type="date" value={dateValiditeAvoir} max={dateMaxAvoir} onChange={(e) => setDateValiditeAvoir(e.target.value)} style={inputStyle} /></Field>
               </div>
               <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>Montant pre-rempli selon le prix de l'article — modifiable si besoin.</p>
             </div>
