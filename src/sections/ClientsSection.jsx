@@ -48,10 +48,17 @@ export default function ClientsSection() {
     const n = chiffresSeuls(numero).length;
     if (pays === "Côte d'Ivoire") return n === 10;
     // Bénin : depuis 2024, 10 chiffres commençant par 01 (ou 229 suivi de ces 10 chiffres).
-    if (pays === "Bénin") { const c = chiffresSeuls(numero); return (n === 10 && c.startsWith("01")) || (n === 13 && c.startsWith("22901")); }
+    if (pays === "Bénin") {
+      const c = chiffresSeuls(numero);
+      if (n === 10) return c.startsWith("01");
+      if (n === 13) return c.startsWith("22901");
+      if (n === 8) return !c.startsWith("01"); // ancien format, encore valable sur WhatsApp ; commençant par 01 = numéro tronqué
+      if (n === 11) return c.startsWith("229") && !c.startsWith("22901");
+      return false;
+    }
     return n >= 8 && n <= 11;
   };
-  const indiceNumero = (pays) => (pays === "Bénin" ? " Un numéro béninois a 10 chiffres et commence par 01." : "");
+  const indiceNumero = (pays) => (pays === "Bénin" ? " Un numéro béninois a 10 chiffres et commence par 01 (ou 8 chiffres à l'ancien format)." : "");
 
   const submitClient = async (form) => {
     if (!form.nomPrenoms.trim()) { setError("Le nom et prénoms du client sont obligatoires."); return; }
