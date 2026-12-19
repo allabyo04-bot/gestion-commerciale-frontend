@@ -264,7 +264,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
     // Suivi des clientes — caché tant que SUIVI_CLIENTES_ACTIF est à false, réservé à l'administratrice
     ...(estAdmin && SUIVI_CLIENTES_ACTIF ? [
       { id: "paires", label: "Paires par marque", icon: Footprints },
-      { id: "remercier", label: "À remercier", icon: Heart },
+      ...(fonctions.recuAvecMerci ? [] : [{ id: "remercier", label: "À remercier", icon: Heart }]),
       { id: "relancer", label: "À relancer", icon: BellRing },
     ] : []),
   ];

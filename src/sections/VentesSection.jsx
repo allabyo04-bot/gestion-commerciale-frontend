@@ -36,6 +36,9 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
   const [vendeurs, setVendeurs] = useState([]);
   const [vendeurId, setVendeurId] = useState("");
   const [demandeRemise, setDemandeRemise] = useState(null);
+  // Offre de relance (message à 6 mois) : 10 % sur les articles non soldés, une seule fois, à appliquer à la caisse.
+  const [offreRelance, setOffreRelance] = useState(null);
+  const [offreChargement, setOffreChargement] = useState(false);
   const [historiqueSearch, setHistoriqueSearch] = useState("");
   const [venteAAnnuler, setVenteAAnnuler] = useState(null);
   const [motifAnnulation, setMotifAnnulation] = useState("");
@@ -170,6 +173,19 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
     if (!FIDELITE_ACTIF || !clientId || typeVente !== "Comptant") { setFideliteClient(null); return; }
     api.fidelite.client(clientId).then(setFideliteClient).catch(() => setFideliteClient(null));
   }, [clientId, typeVente]);
+  useEffect(() => {
+    if (!clientId) { setOffreRelance(null); return; }
+    api.offresRelance.client(clientId).then(setOffreRelance).catch(() => setOffreRelance(null));
+  }, [clientId]);
+  const appliquerOffreRelance = async () => {
+    if (estAdmin && !boutique) { setError("Choisis d'abord la boutique de la vente."); return; }
+    setOffreChargement(true);
+    try {
+      const demande = await api.offresRelance.appliquer({ clientId, boutique: estAdmin ? boutique : undefined, lignes: lignes.map(({ articleId, quantite }) => ({ articleId, quantite })) });
+      setDemandeRemise(demande); setError("");
+    } catch (e) { setError(e.message); }
+    setOffreChargement(false);
+  };
   const bonusApplicable = fideliteClient?.bonusDisponible > 0 && total >= fideliteClient.bonusDisponible;
 
   useEffect(() => {
@@ -625,6 +641,12 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
               </div>
 
               <div className="mt-3 pt-3" style={{ borderTop: "1px solid #EFE7D9" }}>
+                {offreRelance && !demandeRemise && lignes.length > 0 && (
+                  <div className="rounded-lg p-3 mb-3" style={{ background: "#E9F0EA", border: "1px solid #BFD3C3" }}>
+                    <p className="text-xs font-medium" style={{ color: "#2F5A3A" }}>🎁 Offre relance : {offreRelance.pourcentage} % sur les articles non soldés, valable jusqu'au {new Date(offreRelance.valideJusqu).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "UTC" })} (une seule fois)</p>
+                    <button onClick={appliquerOffreRelance} disabled={offreChargement} className="mt-2 px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#3F6B4A", color: "#F3F7F3" }}>{offreChargement ? "Calcul…" : "Appliquer l'offre"}</button>
+                  </div>
+                )}
                 {!demandeRemise && !remiseFormOuvert && (
                   <button onClick={() => setRemiseFormOuvert(true)} className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "#8C3B2E" }}>
                     <Percent size={13} /> Demander une remise

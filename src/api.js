@@ -506,7 +506,11 @@ vendeurs: {
     create: (data) => request("/api/vendeurs", { method: "POST", body: data }),
     update: (id, data) => request(`/api/vendeurs/${id}`, { method: "PATCH", body: data }),
   },
-remises: {
+offresRelance: {
+    client: (clientId) => request(`/api/offres-relance/client/${clientId}`),
+    appliquer: (data) => request("/api/offres-relance/appliquer", { method: "POST", body: data }),
+  },
+  remises: {
     create: (data) => request("/api/remises", { method: "POST", body: data }),
     get: (id) => request(`/api/remises/${id}`),
     list: (statut) => request(`/api/remises${statut ? `?statut=${encodeURIComponent(statut)}` : ""}`),
