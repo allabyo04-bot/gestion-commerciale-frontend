@@ -161,6 +161,11 @@ export default function PilotageView() {
             <Chiffre titre="Panier moyen" valeur={`${fmt(v.panierMoyen)} F`} />
             <Chiffre titre="Remises accordées" valeur={`${fmt(v.remises)} F`} />
           </div>
+          {v.brut != null && (v.cartesCadeaux > 0 || v.retoursMontant > 0 || v.supplements > 0) && (
+            <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>
+              Chiffre d'affaires net, comme à l'Accueil : ventes {fmt(v.brut)} F, moins {fmt(v.cartesCadeaux)} F payés par carte cadeau (déjà encaissés à la vente de la carte) et {fmt(v.retoursMontant)} F de retours remboursés, plus {fmt(v.supplements)} F de suppléments d'échange.
+            </p>
+          )}
 
           <Bloc titre="Chiffre d'affaires jour par jour">
             <BarresJours jours={d.graphiques.jours} precedent={d.graphiques.joursMoisPrecedent} mois={d.mois} />
