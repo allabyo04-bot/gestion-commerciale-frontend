@@ -1162,7 +1162,7 @@ const totalPayeRecu = paiementsRecu.reduce((s, p) => s + p.montant, 0);
                 {waEtat.dejaEnvoyeLe && <p className="text-xs mb-2" style={{ color: "#2F5A3A" }}>Reçu envoyé sur WhatsApp le {new Date(waEtat.dejaEnvoyeLe).toLocaleString("fr-FR")} ✓</p>}
                 {!waEtat.dejaEnvoyeLe && waEtat.dernierEchec && <p className="text-xs mb-2" style={{ color: "#B04A3B" }}>Dernier envoi échoué : {waEtat.dernierEchec}</p>}
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => envoyerRecuPdf(!!waEtat.dejaEnvoyeLe)} disabled={waEnCours || (waEtat.autoEnCours && !waEtat.dejaEnvoyeLe) || (!waEtat.consentement && !waAccord)}
+                  <button type="button" onClick={() => { if (waEtat.dejaEnvoyeLe && !window.confirm(`Ce reçu a déjà été envoyé à la cliente le ${new Date(waEtat.dejaEnvoyeLe).toLocaleString("fr-FR")}. Le renvoyer une deuxième fois ?`)) return; envoyerRecuPdf(!!waEtat.dejaEnvoyeLe); }} disabled={waEnCours || (waEtat.autoEnCours && !waEtat.dejaEnvoyeLe) || (!waEtat.consentement && !waAccord)}
                     className="flex-1 px-3 py-2 rounded-lg text-sm font-medium" style={{ background: waEnCours || (waEtat.autoEnCours && !waEtat.dejaEnvoyeLe) || (!waEtat.consentement && !waAccord) ? "#9DBFA4" : "#25D366", color: "#fff" }}>
                     {waEnCours ? "Envoi…" : waEtat.autoEnCours && !waEtat.dejaEnvoyeLe ? "Envoi automatique…" : waEtat.dejaEnvoyeLe ? "Renvoyer" : "Envoyer"}
                   </button>
