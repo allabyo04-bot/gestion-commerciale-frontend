@@ -1914,6 +1914,9 @@ function CartesCadeauxListeSection({ estAdmin, cartes, onCorrige }) {
   const [recherche, setRecherche] = useState("");
   const [filtreStatut, setFiltreStatut] = useState("tous"); // "tous" | "disponible" | "utilisee" | "historique"
   const [filtreMontant, setFiltreMontant] = useState("");
+  const [creeeDu, setCreeeDu] = useState("");
+  const [creeeAu, setCreeeAu] = useState("");
+  const jourCreation = (c) => (c.createdAt ? new Date(c.createdAt).toLocaleDateString("sv-SE") : "");
 
   const corriger = async (c) => {
     try { await api.bonsValeur.marquerHistorique(c.id); onCorrige(); } catch (e) { alert(e.message); }
@@ -1927,6 +1930,8 @@ function CartesCadeauxListeSection({ estAdmin, cartes, onCorrige }) {
   const cartesFiltrees = cartes.filter((c) => {
     if (recherche.trim() && !c.numero.toLowerCase().includes(recherche.trim().toLowerCase())) return false;
     if (filtreMontant && c.montant !== Number(filtreMontant)) return false;
+    if (creeeDu && jourCreation(c) < creeeDu) return false;
+    if (creeeAu && jourCreation(c) > creeeAu) return false;
     if (filtreStatut === "disponible" && c.utilisee) return false;
     if (filtreStatut === "utilisee" && !c.utilisee) return false;
     if (filtreStatut === "historique" && c.modePaiement) return false;
@@ -1935,7 +1940,7 @@ function CartesCadeauxListeSection({ estAdmin, cartes, onCorrige }) {
   // Liste imprimable de ce qui est affiché (ex. cartes « Historiques » + « Disponibles » à contrôler sur les carnets) : colonne « Vérifiée » à cocher à la main.
   const imprimerCartes = () => {
     const esc = (t) => String(t ?? "").replace(/[&<>]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[x]));
-    const lignes = cartesFiltrees.map((c) => `<tr><td>${esc(c.numero)}</td><td style="text-align:right">${fmt(c.montant)} F</td><td>${esc(c.client ? c.client.nomPrenoms : "Client inconnu")}</td><td>${c.dateValidite ? new Date(c.dateValidite).toLocaleDateString("fr-FR") : "Sans expiration"}${c.modePaiement ? "" : " · Historique"}</td><td>${c.utilisee ? "Utilisée" : "Disponible"}</td><td class="v"></td></tr>`).join("");
+    const lignes = cartesFiltrees.map((c) => `<tr><td>${esc(c.numero)}</td><td style="text-align:right">${fmt(c.montant)} F</td><td>${esc(c.client ? c.client.nomPrenoms : "Client inconnu")}</td><td>Créée le ${c.createdAt ? new Date(c.createdAt).toLocaleDateString("fr-FR") : "—"} · ${c.dateValidite ? new Date(c.dateValidite).toLocaleDateString("fr-FR") : "Sans expiration"}${c.modePaiement ? "" : " · Historique"}</td><td>${c.utilisee ? "Utilisée" : "Disponible"}</td><td class="v"></td></tr>`).join("");
     const w = window.open("", "_blank");
     if (!w) return;
     w.document.write(`<html><head><title>Cartes cadeaux</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px}h1{font-size:16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:5px 7px;text-align:left}.v{width:70px}</style></head><body><h1>La Pointure Españole — Cartes cadeaux (${filtreStatut === "tous" ? "toutes" : filtreStatut === "disponible" ? "disponibles" : filtreStatut === "utilisee" ? "utilisées" : "historiques"})</h1><p>Édité le ${new Date().toLocaleDateString("fr-FR")} · ${cartesFiltrees.length} carte(s) · total ${fmt(cartesFiltrees.reduce((t, c) => t + c.montant, 0))} F</p><table><thead><tr><th>N° carte</th><th>Montant</th><th>Cliente</th><th>Validité</th><th>État</th><th>Vérifiée</th></tr></thead><tbody>${lignes}</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>`);
@@ -1953,6 +1958,13 @@ function CartesCadeauxListeSection({ estAdmin, cartes, onCorrige }) {
           <option value="">Tous les montants</option>
           {montantsDisponibles.map((m) => <option key={m} value={m}>{fmt(m)} F</option>)}
         </select>
+        <label className="text-xs flex items-center gap-1" style={{ color: "#6B5D52" }}>Créée du
+          <input type="date" value={creeeDu} onChange={(e) => setCreeeDu(e.target.value)} style={{ ...inputStyle, marginTop: 0, width: "auto" }} />
+        </label>
+        <label className="text-xs flex items-center gap-1" style={{ color: "#6B5D52" }}>au
+          <input type="date" value={creeeAu} onChange={(e) => setCreeeAu(e.target.value)} style={{ ...inputStyle, marginTop: 0, width: "auto" }} />
+        </label>
+        {(creeeDu || creeeAu) && <button onClick={() => { setCreeeDu(""); setCreeeAu(""); }} className="text-xs px-2 py-1 rounded-lg" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Effacer les dates</button>}
       </div>
       <div className="flex gap-2 mb-4">
         {[["tous", "Toutes"], ["disponible", "Disponibles"], ["utilisee", "Utilisées"], ["historique", "Historiques"]].map(([id, label]) => (
@@ -1974,7 +1986,7 @@ function CartesCadeauxListeSection({ estAdmin, cartes, onCorrige }) {
               <p className="text-xs" style={{ color: "#6B5D52" }}>
                 {c.client ? `${c.client.nomPrenoms}${c.client.telephone ? ` · ${c.client.telephone}` : " · téléphone non renseigné"}` : "Client inconnu"}
               </p>
-              <p className="text-xs" style={{ color: "#6B5D52" }}>{c.dateValidite ? `Expire le ${new Date(c.dateValidite).toLocaleDateString("fr-FR")}` : "Sans expiration"}{!c.modePaiement ? " · Historique" : ""}</p>
+              <p className="text-xs" style={{ color: "#6B5D52" }}>{c.createdAt ? `Créée le ${new Date(c.createdAt).toLocaleDateString("fr-FR")} · ` : ""}{c.dateValidite ? `Expire le ${new Date(c.dateValidite).toLocaleDateString("fr-FR")}` : "Sans expiration"}{!c.modePaiement ? " · Historique" : ""}</p>
             </div>
             <div className="flex items-center gap-3">
               <div className="text-right">
