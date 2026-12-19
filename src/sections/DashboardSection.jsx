@@ -296,6 +296,7 @@ function AccueilJour({ onNaviguerVentes, onNaviguerFidelite, onNaviguerEtats } =
               <button onClick={() => setDetailOuvert({ titre: "Crédit (à encaisser plus tard)", lignes: modesJour.creditDetail })} className="rounded-xl px-3 py-2 text-left" style={{ background: "#F1E9DC", border: "1px dashed #A8823D", cursor: "pointer" }}>
                 <p className="text-xs" style={{ color: "#A8823D" }}>Crédit (à encaisser plus tard)</p>
                 <p className="font-display text-base font-semibold" style={{ color: "#A8823D" }}>{fmt(modesJour.totalCredit)} F</p>
+                <p className="text-xs" style={{ color: "#A8823D" }}>{modesJour.creditDetail?.length || 0} vente(s) · touchez pour le détail</p>
               </button>
             )}
           </div>
@@ -389,7 +390,8 @@ function AccueilJour({ onNaviguerVentes, onNaviguerFidelite, onNaviguerEtats } =
                 <div key={i} className="flex items-center justify-between rounded-lg px-3 py-2" style={{ background: COULEUR.fond }}>
                   <div>
                     <p className="text-sm font-medium">{l.venteNumero}</p>
-                    <p className="text-xs" style={{ color: COULEUR.texteDoux }}>{l.clientNom} · {new Date(l.heure).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</p>
+                    <p className="text-xs" style={{ color: COULEUR.texteDoux }}>{l.clientNom} · {l.boutique ? `${l.boutique} · ` : ""}{new Date(l.heure).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</p>
+                    {l.total != null && <p className="text-xs" style={{ color: COULEUR.texteDoux }}>Total {fmt(l.total)} F · versé {fmt(l.paye || 0)} F</p>}
                   </div>
                   <p className="font-mono text-sm font-medium">{fmt(l.montant)} F</p>
                 </div>
