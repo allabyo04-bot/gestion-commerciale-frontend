@@ -162,6 +162,14 @@ export function NumerosSuspects() {
   const { d, error, setError } = useEtat(api.etatsClientes.numerosSuspects, "", "", boutique);
   const q = recherche.trim().toLowerCase();
   const lignes = d ? d.lignes.filter((l) => !q || (l.nomPrenoms || "").toLowerCase().includes(q) || (l.code || "").toLowerCase().includes(q) || String(l.telephone || "").includes(q)) : [];
+  // Fichier à remettre aux caissières (s'ouvre dans Excel) : ce qui est affiché à l'écran, avec une colonne vide pour le bon numéro.
+  const exporter = () => {
+    const echap = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [["Cliente", "Fiche", "Téléphone", "WhatsApp", "Pays", "Saisie par", "Boutique", "Problème", "Bon numéro (à remplir)"],
+      ...lignes.map((l) => [l.nomPrenoms, l.code, l.telephone || "", l.whatsapp || "", l.pays || "", l.creePar || "", l.boutique || "", l.problemes.join(" · "), ""])];
+    const blob = new Blob(["\ufeff" + rows.map((r) => r.map(echap).join(";")).join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `numeros-a-corriger${boutique ? `-${boutique}` : ""}.csv`; a.click();
+  };
   return (
     <div>
       <Filtres {...{ dateDebut: "", setDateDebut: () => {}, dateFin: "", setDateFin: () => {}, boutique, setBoutique, sansDates: true }} />
@@ -171,7 +179,10 @@ export function NumerosSuspects() {
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3"><Chiffre titre="Numéros à corriger" valeur={fmt(d.total)} /><Chiffre titre="Fiches vérifiées" valeur={fmt(d.verifiees)} /></div>
           <div className="rounded-xl p-4" style={carte}>
-            <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher (nom, fiche ou numéro)" className="mb-3" style={{ ...selectStyle, width: "100%", maxWidth: 360 }} />
+            <div className="flex flex-wrap items-center gap-3 mb-3">
+              <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher (nom, fiche ou numéro)" style={{ ...selectStyle, width: "100%", maxWidth: 360 }} />
+              <button onClick={exporter} disabled={!lignes.length} className="px-3 py-2 rounded-lg text-sm" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Exporter (Excel)</button>
+            </div>
             <Tableau vide={q ? "Aucune fiche ne correspond à cette recherche." : "Tous les numéros ont la bonne longueur."} lignes={lignes} colonnes={[
               { titre: "Cliente", valeur: (l) => l.nomPrenoms }, { titre: "Fiche", valeur: (l) => <span style={{ color: "#6B5D52" }}>{l.code}</span> },
               { titre: "Téléphone", valeur: (l) => l.telephone || "—" }, { titre: "WhatsApp", valeur: (l) => l.whatsapp || "—" },
