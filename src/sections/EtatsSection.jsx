@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Fragment } from "react";
 import { Calendar, CreditCard, Store, Lock, Award, Download, ChevronDown, Printer, ShieldAlert, Heart, Truck, Footprints, BellRing } from "lucide-react";
 import { api } from "../api.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -63,6 +63,8 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
   const ONGLETS_LOT3 = ["paires-collection", "pointures-marque", "meilleurs-mois", "habitudes"];
 
   const [sousOnglet, setSousOnglet] = useState("date");
+
+  const [modeOuvert, setModeOuvert] = useState(null);
   // Arrivée depuis un lien de l'accueil (ex. "Voir le détail" des paires par marque)
   useEffect(() => {
     if (sousOngletInitial) { setSousOnglet(sousOngletInitial); onSousOngletInitialConsomme?.(); }
@@ -659,11 +661,25 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
               </thead>
               <tbody>
                 {donnees.recap.map((r) => (
-                  <tr key={r.mode} style={{ borderTop: `1px solid ${COULEUR.bordure}` }}>
-                    <td className="px-4 py-2">{MODES_PAIEMENT.find((m) => m.id === r.mode)?.label || r.mode}</td>
-                    <td className="text-right px-4 py-2">{r.nombre}</td>
-                    <td className="text-right px-4 py-2 whitespace-nowrap">{formatFCFA(r.montant)}</td>
-                  </tr>
+                  <Fragment key={r.mode}>
+                    <tr onClick={() => setModeOuvert(modeOuvert === r.mode ? null : r.mode)} style={{ borderTop: `1px solid ${COULEUR.bordure}`, cursor: "pointer" }}>
+                      <td className="px-4 py-2">
+                        <span className="inline-flex items-center gap-1.5">
+                          <ChevronDown size={14} style={{ transform: modeOuvert === r.mode ? "none" : "rotate(-90deg)", color: COULEUR.texteDoux }} />
+                          {MODES_PAIEMENT.find((m) => m.id === r.mode)?.label || r.mode}
+                        </span>
+                      </td>
+                      <td className="text-right px-4 py-2">{r.nombre}</td>
+                      <td className="text-right px-4 py-2 whitespace-nowrap">{formatFCFA(r.montant)}</td>
+                    </tr>
+                    {modeOuvert === r.mode && (r.detail || []).map((d, i) => (
+                      <tr key={i} style={{ background: COULEUR.fond, color: COULEUR.texteDoux }}>
+                        <td className="px-4 py-1.5 pl-10 text-xs">{d.venteNumero} · {d.clientNom}</td>
+                        <td className="text-right px-4 py-1.5 text-xs">{d.heure ? new Date(d.heure).toLocaleString("fr-FR") : ""}</td>
+                        <td className="text-right px-4 py-1.5 text-xs whitespace-nowrap">{formatFCFA(d.montant)}</td>
+                      </tr>
+                    ))}
+                  </Fragment>
                 ))}
               </tbody>
               <tfoot>
