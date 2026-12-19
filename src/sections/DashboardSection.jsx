@@ -252,6 +252,12 @@ export default function DashboardSection({ onNaviguerVentes, onNaviguerFidelite,
                 </div>
               )}
             </div>
+            {(() => {
+              const cc = modesJour?.recap?.find((r) => r.mode === "bon_achat");
+              return cc && cc.montant > 0 ? (
+                <p className="text-xs mt-3" style={{ color: COULEUR.texteDoux }}>Ce total ne compte pas les {fmt(cc.montant)} F payés par carte cadeau aujourd'hui : cet argent a déjà été encaissé à la vente de la carte.</p>
+              ) : null;
+            })()}
           </div>
 
           <div className="rounded-2xl p-5" style={{ background: COULEUR.carte, border: `1px solid ${COULEUR.bordure}` }}>
@@ -269,7 +275,7 @@ export default function DashboardSection({ onNaviguerVentes, onNaviguerFidelite,
           <p className="text-xs font-mono uppercase tracking-wide mb-1 flex items-center gap-1.5" style={{ color: COULEUR.accent }}>
             <Wallet size={14} /> Encaissements du jour, par mode de paiement
           </p>
-          <p className="text-xs mb-3" style={{ color: COULEUR.texteDoux }}>Le chiffre d'affaires ci-dessus, c'est la valeur des articles vendus aujourd'hui. Ici, c'est comment ça a été payé — utile pour vérifier ce qui doit vraiment être en espèces dans le tiroir.</p>
+          <p className="text-xs mb-3" style={{ color: COULEUR.texteDoux }}>Le chiffre d'affaires ci-dessus, c'est la valeur des articles vendus aujourd'hui, sans les paiements par carte cadeau (déjà encaissés à la vente de la carte). Ici, c'est comment ça a été payé — utile pour vérifier ce qui doit vraiment être en espèces dans le tiroir.</p>
           <div className="flex flex-wrap gap-4">
             {modesJour.recap.length === 0 && <p className="text-sm" style={{ color: COULEUR.texteDoux }}>Aucun encaissement aujourd'hui.</p>}
             {modesJour.recap.map((r) => {
