@@ -175,7 +175,7 @@ export function NumerosSuspects() {
             <Tableau vide={q ? "Aucune fiche ne correspond à cette recherche." : "Tous les numéros ont la bonne longueur."} lignes={lignes} colonnes={[
               { titre: "Cliente", valeur: (l) => l.nomPrenoms }, { titre: "Fiche", valeur: (l) => <span style={{ color: "#6B5D52" }}>{l.code}</span> },
               { titre: "Téléphone", valeur: (l) => l.telephone || "—" }, { titre: "WhatsApp", valeur: (l) => l.whatsapp || "—" },
-              { titre: "Pays", valeur: (l) => l.pays || "—" }, { titre: "Problème", valeur: (l) => <span style={{ color: "#A33B2E" }}>{l.problemes.join(" · ")}</span> }]} />
+              { titre: "Pays", valeur: (l) => l.pays || "—" }, { titre: "Saisie par", valeur: (l) => l.creePar ? <span>{l.creePar}{l.boutique ? <span style={{ color: "#6B5D52" }}> · {l.boutique}</span> : null}</span> : <span style={{ color: "#6B5D52" }}>— (ancienne fiche)</span> }, { titre: "Créée le", valeur: (l) => dateFr(l.creeLe) }, { titre: "Problème", valeur: (l) => <span style={{ color: "#A33B2E" }}>{l.problemes.join(" · ")}</span> }]} />
           </div>
         </div>
       )}
