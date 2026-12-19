@@ -12,6 +12,7 @@ const iso = (d) => d.toISOString().slice(0, 10);
 export default function MessagesWhatsappView() {
   const aujourdhui = new Date();
   const [filtres, setFiltres] = useState({ du: iso(new Date(aujourdhui.getTime() - 30 * 86400000)), au: iso(aujourdhui), type: "", etat: "", q: "" });
+  const [corrigerOuvert, setCorrigerOuvert] = useState(false); // liste des numéros refusés : repliée par défaut pour laisser la place aux messages
   const [cliente, setCliente] = useState(null); // { id, nom }
   const [d, setD] = useState(null);
   const [anniv, setAnniv] = useState(null);
@@ -66,47 +67,6 @@ export default function MessagesWhatsappView() {
         {cliente && <p className="text-sm mt-3">Messages reçus par <b>{cliente.nom}</b> <button onClick={() => setCliente(null)} className="ml-2 text-xs underline" style={{ color: "#6B5D52" }}>voir toutes les clientes</button></p>}
       </div>
 
-      {anniv && (
-        <div className="rounded-xl p-4 text-sm" style={carte}>
-          <p className="font-medium">Anniversaires d'aujourd'hui</p>
-          {!anniv.interrupteur ? <p className="text-xs mt-1" style={{ color: "#A33B2E" }}>L'envoi automatique est éteint (interrupteur « anniversaires »).</p>
-            : anniv.premierJanvier ? <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Le 1er janvier, aucun message n'est envoyé : c'est la date par défaut des fiches sans date de naissance.</p>
-            : anniv.fetes === 0 ? <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Aucune cliente ne fête son anniversaire aujourd'hui. L'envoi automatique est actif.</p>
-            : (
-              <p className="text-xs mt-1" style={{ color: "#4A3F37" }}>
-                {fmt(anniv.fetes)} cliente(s) fêtent leur anniversaire · {fmt(anniv.joignables)} joignable(s) par WhatsApp · <span style={{ color: "#3F6B4A" }}>{fmt(anniv.envoyes)} message(s) envoyé(s)</span>
-                {anniv.souhaitesAMain ? <> · {fmt(anniv.souhaitesAMain)} déjà souhaité(s) à la main par une caissière</> : null}
-                {anniv.echecs ? <> · <span style={{ color: "#A33B2E" }}>{fmt(anniv.echecs)} échec(s)</span></> : null}
-                {anniv.sansConsentement ? <> · {fmt(anniv.sansConsentement)} sans consentement aux offres</> : null}
-                {anniv.sansNumero ? <> · {fmt(anniv.sansNumero)} sans numéro valide</> : null}
-                {!anniv.apresHeure ? <> · l'envoi part à partir de {anniv.heureDepart} h</> : anniv.joignables > anniv.envoyes + anniv.echecs + (anniv.souhaitesAMain || 0) ? <> · {fmt(anniv.joignables - anniv.envoyes - anniv.echecs - (anniv.souhaitesAMain || 0))} en cours d'envoi (le logiciel vérifie toutes les 30 minutes)</> : null}
-              </p>
-            )}
-        </div>
-      )}
-
-      {aCorriger && aCorriger.total > 0 && (
-        <div className="rounded-xl p-4" style={{ ...carte, borderColor: "#E3B7AE" }}>
-          <p className="text-sm font-medium" style={{ color: "#A33B2E" }}>Numéros à corriger ({fmt(aCorriger.total)})</p>
-          <p className="text-xs mt-1 mb-3" style={{ color: "#6B5D52" }}>Ces clientes n'ont pas reçu leur dernier message parce que le numéro enregistré n'a pas de compte WhatsApp (erreur 131026). Demandez-leur leur numéro WhatsApp, puis corrigez-le dans Clients &gt; Fiche clients (champ « WhatsApp » ou « Téléphone »). La cliente disparaît de cette liste dès que son numéro change. Derniers {aCorriger.jours} jours.</p>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" style={{ minWidth: 760 }}>
-              <thead><tr style={{ color: "#6B5D52" }}>{["Cliente", "Fiche", "Numéro enregistré", "Dernier échec", "Message", "Échecs"].map((t) => <th key={t} className="text-left font-medium py-2 pr-3">{t}</th>)}</tr></thead>
-              <tbody>{aCorriger.lignes.map((l) => (
-                <tr key={l.clientId} style={{ borderTop: "1px solid #EFE7D9" }}>
-                  <td className="py-2 pr-3" style={{ minWidth: 170 }}>{l.cliente || "(sans nom)"}</td>
-                  <td className="pr-3 whitespace-nowrap" style={{ color: "#6B5D52" }}>{l.code}</td>
-                  <td className="pr-3 whitespace-nowrap">{l.whatsapp || l.telephone || "—"}</td>
-                  <td className="pr-3 whitespace-nowrap">{new Date(l.dernierEchec).toLocaleDateString("fr-FR")}</td>
-                  <td className="pr-3 whitespace-nowrap">{l.typeLibelle}</td>
-                  <td>{fmt(l.echecs)}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
       {d && d.totaux.length > 0 && (
         <div className="flex flex-wrap gap-3">
           {d.totaux.map((t) => (
@@ -142,6 +102,52 @@ export default function MessagesWhatsappView() {
         {d?.tronque && <p className="text-xs mt-2" style={{ color: "#A33B2E" }}>Seuls les 1 000 messages les plus récents sont affichés : réduis la période ou ajoute un filtre.</p>}
         {d && <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>{fmt(d.total)} message(s) du {d.du} au {d.au}. « Remis » et « Lu » viennent des confirmations de WhatsApp (quelques minutes après l'envoi) ; « En attente » si elle n'est pas encore arrivée.</p>}
       </div>
+      {anniv && (
+        <div className="rounded-xl p-4 text-sm" style={carte}>
+          <p className="font-medium">Anniversaires d'aujourd'hui</p>
+          {!anniv.interrupteur ? <p className="text-xs mt-1" style={{ color: "#A33B2E" }}>L'envoi automatique est éteint (interrupteur « anniversaires »).</p>
+            : anniv.premierJanvier ? <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Le 1er janvier, aucun message n'est envoyé : c'est la date par défaut des fiches sans date de naissance.</p>
+            : anniv.fetes === 0 ? <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>Aucune cliente ne fête son anniversaire aujourd'hui. L'envoi automatique est actif.</p>
+            : (
+              <p className="text-xs mt-1" style={{ color: "#4A3F37" }}>
+                {fmt(anniv.fetes)} cliente(s) fêtent leur anniversaire · {fmt(anniv.joignables)} joignable(s) par WhatsApp · <span style={{ color: "#3F6B4A" }}>{fmt(anniv.envoyes)} message(s) envoyé(s)</span>
+                {anniv.souhaitesAMain ? <> · {fmt(anniv.souhaitesAMain)} déjà souhaité(s) à la main par une caissière</> : null}
+                {anniv.echecs ? <> · <span style={{ color: "#A33B2E" }}>{fmt(anniv.echecs)} échec(s)</span></> : null}
+                {anniv.sansConsentement ? <> · {fmt(anniv.sansConsentement)} sans consentement aux offres</> : null}
+                {anniv.sansNumero ? <> · {fmt(anniv.sansNumero)} sans numéro valide</> : null}
+                {!anniv.apresHeure ? <> · l'envoi part à partir de {anniv.heureDepart} h</> : anniv.joignables > anniv.envoyes + anniv.echecs + (anniv.souhaitesAMain || 0) ? <> · {fmt(anniv.joignables - anniv.envoyes - anniv.echecs - (anniv.souhaitesAMain || 0))} en cours d'envoi (le logiciel vérifie toutes les 30 minutes)</> : null}
+              </p>
+            )}
+        </div>
+      )}
+
+      {aCorriger && aCorriger.total > 0 && (
+        <div className="rounded-xl p-4" style={{ ...carte, borderColor: "#E3B7AE" }}>
+          <button onClick={() => setCorrigerOuvert((o) => !o)} className="w-full flex items-center justify-between text-left">
+            <span className="text-sm font-medium" style={{ color: "#A33B2E" }}>Numéros à corriger ({fmt(aCorriger.total)})</span>
+            <span className="text-xs" style={{ color: "#6B5D52" }}>{corrigerOuvert ? "Masquer ▲" : "Afficher ▼"}</span>
+          </button>
+          {corrigerOuvert && <>
+          <p className="text-xs mt-1 mb-3" style={{ color: "#6B5D52" }}>Ces clientes n'ont pas reçu leur dernier message parce que le numéro enregistré n'a pas de compte WhatsApp (erreur 131026). Demandez-leur leur numéro WhatsApp, puis corrigez-le dans Clients &gt; Fiche clients (champ « WhatsApp » ou « Téléphone »). La cliente disparaît de cette liste dès que son numéro change. Derniers {aCorriger.jours} jours.</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" style={{ minWidth: 760 }}>
+              <thead><tr style={{ color: "#6B5D52" }}>{["Cliente", "Fiche", "Numéro enregistré", "Dernier échec", "Message", "Échecs"].map((t) => <th key={t} className="text-left font-medium py-2 pr-3">{t}</th>)}</tr></thead>
+              <tbody>{aCorriger.lignes.map((l) => (
+                <tr key={l.clientId} style={{ borderTop: "1px solid #EFE7D9" }}>
+                  <td className="py-2 pr-3" style={{ minWidth: 170 }}>{l.cliente || "(sans nom)"}</td>
+                  <td className="pr-3 whitespace-nowrap" style={{ color: "#6B5D52" }}>{l.code}</td>
+                  <td className="pr-3 whitespace-nowrap">{l.whatsapp || l.telephone || "—"}</td>
+                  <td className="pr-3 whitespace-nowrap">{new Date(l.dernierEchec).toLocaleDateString("fr-FR")}</td>
+                  <td className="pr-3 whitespace-nowrap">{l.typeLibelle}</td>
+                  <td>{fmt(l.echecs)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          </>}
+        </div>
+      )}
+
     </div>
   );
 }
