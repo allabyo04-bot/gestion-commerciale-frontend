@@ -2086,10 +2086,17 @@ function CreditSection({ estAdmin, onDone }) {
   }, [boutiqueFiltre]);
   useEffect(() => { chargerCredits(); }, [chargerCredits]);
 
-  const nonSoldees = ventesCredit.filter((v) => v.resteAPayer > 0);
-  const soldees = ventesCredit.filter((v) => v.resteAPayer <= 0);
+  // Recherche : nom de la cliente (sans accents ni majuscules), numéro de téléphone ou numéro de reçu.
+  const [rechercheCredit, setRechercheCredit] = useState("");
+  const qCredit = nomSansAccent(rechercheCredit);
+  const qChiffres = rechercheCredit.replace(/\D/g, "");
+  const ventesAffichees = !qCredit ? ventesCredit : ventesCredit.filter((v) =>
+    nomSansAccent(v.client?.nomPrenoms).includes(qCredit) || nomSansAccent(v.numero).includes(qCredit) ||
+    (qChiffres.length >= 3 && String(v.client?.telephone || "").replace(/\D/g, "").includes(qChiffres)));
+  const nonSoldees = ventesAffichees.filter((v) => v.resteAPayer > 0);
+  const soldees = ventesAffichees.filter((v) => v.resteAPayer <= 0);
   // Une cliente apparaît dans « non soldées » dès qu'un de ses achats à crédit a un reste à payer ; on lui montre alors tous ses crédits.
-  const clientesNonSoldees = regrouperCreditsParCliente(ventesCredit).filter((g) => g.reste > 0);
+  const clientesNonSoldees = regrouperCreditsParCliente(ventesAffichees).filter((g) => g.reste > 0);
   const ouvrirReglement = (v) => {
     setVenteSel(v);
     setMontant(v.resteAPayer);
@@ -2126,6 +2133,11 @@ function CreditSection({ estAdmin, onDone }) {
         </div>
       )}
       {chargement && <p className="text-sm" style={{ color: "#6B5D52" }}>Chargement…</p>}
+      <div className="relative mb-3 max-w-md">
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "#6B5D52" }} />
+        <input value={rechercheCredit} onChange={(e) => setRechercheCredit(e.target.value)} placeholder="Rechercher une cliente (nom, téléphone ou n° de reçu)"
+          style={{ ...inputStyle, marginTop: 0, paddingLeft: 36 }} />
+      </div>
       <div className="flex gap-2 mb-4">
         {[["cliente", "Par cliente"], ["vente", "Par achat"]].map(([val, label]) => (
           <button key={val} onClick={() => setVue(val)} className="px-3 py-1.5 rounded-full text-xs font-medium"
@@ -2138,7 +2150,7 @@ function CreditSection({ estAdmin, onDone }) {
 
       {vue === "cliente" && (
         <div className="space-y-2 mb-6">
-          {clientesNonSoldees.length === 0 && <p className="text-sm" style={{ color: "#6B5D52" }}>Aucune vente a credit en attente de reglement.</p>}
+          {clientesNonSoldees.length === 0 && <p className="text-sm" style={{ color: "#6B5D52" }}>{rechercheCredit ? "Aucune cliente ne correspond a cette recherche." : "Aucune vente a credit en attente de reglement."}</p>}
           {clientesNonSoldees.map((g) => {
             const ouvert = !!ouverts[g.cle];
             return (
@@ -2181,7 +2193,7 @@ function CreditSection({ estAdmin, onDone }) {
       )}
 
         <div className="space-y-2 mb-6" style={vue === "cliente" ? { display: "none" } : undefined}>
-        {nonSoldees.length === 0 && <p className="text-sm" style={{ color: "#6B5D52" }}>Aucune vente a credit en attente de reglement.</p>}
+        {nonSoldees.length === 0 && <p className="text-sm" style={{ color: "#6B5D52" }}>{rechercheCredit ? "Aucune cliente ne correspond a cette recherche." : "Aucune vente a credit en attente de reglement."}</p>}
         {nonSoldees.map((v) => (
           <div key={v.id} className="flex items-center justify-between rounded-xl p-4 flex-wrap gap-2" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
             <div>
