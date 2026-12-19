@@ -163,7 +163,10 @@ export default function PilotageView() {
           </div>
           {v.brut != null && (v.cartesCadeaux > 0 || v.retoursMontant > 0 || v.supplements > 0) && (
             <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>
-              Chiffre d'affaires net, comme à l'Accueil : ventes {fmt(v.brut)} F, moins {fmt(v.cartesCadeaux)} F payés par carte cadeau (déjà encaissés à la vente de la carte) et {fmt(v.retoursMontant)} F de retours remboursés, plus {fmt(v.supplements)} F de suppléments d'échange.
+              Chiffre d'affaires net, comme à l'Accueil : ventes {fmt(v.brut)} F
+              {v.cartesCadeaux > 0 && <>, moins {fmt(v.cartesCadeaux)} F payés par carte cadeau (déjà encaissés à la vente de la carte)</>}
+              {v.retoursMontant > 0 && <>{v.cartesCadeaux > 0 ? " et" : ", moins"} {fmt(v.retoursMontant)} F de retours remboursés</>}
+              {v.supplements > 0 && <>, plus {fmt(v.supplements)} F de suppléments d'échange</>}.
             </p>
           )}
 
