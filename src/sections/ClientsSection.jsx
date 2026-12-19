@@ -47,18 +47,21 @@ export default function ClientsSection() {
   const nombreDeChiffresValide = (numero, pays) => {
     const n = chiffresSeuls(numero).length;
     if (pays === "Côte d'Ivoire") return n === 10;
+    // Bénin : depuis 2024, 10 chiffres commençant par 01 (ou 229 suivi de ces 10 chiffres).
+    if (pays === "Bénin") { const c = chiffresSeuls(numero); return (n === 10 && c.startsWith("01")) || (n === 13 && c.startsWith("22901")); }
     return n >= 8 && n <= 11;
   };
+  const indiceNumero = (pays) => (pays === "Bénin" ? " Un numéro béninois a 10 chiffres et commence par 01." : "");
 
   const submitClient = async (form) => {
     if (!form.nomPrenoms.trim()) { setError("Le nom et prénoms du client sont obligatoires."); return; }
     if (!form.telephone?.trim()) { setError("Le numéro de téléphone du client est obligatoire."); return; }
     if (!nombreDeChiffresValide(form.telephone, form.pays)) {
-      setError(`Le numéro de téléphone semble incorrect pour ${form.pays} (${chiffresSeuls(form.telephone).length} chiffres actuellement). Vérifie la saisie.`);
+      setError(`Le numéro de téléphone semble incorrect pour ${form.pays} (${chiffresSeuls(form.telephone).length} chiffres actuellement).${indiceNumero(form.pays)} Vérifie la saisie.`);
       return;
     }
     if (form.whatsapp?.trim() && !nombreDeChiffresValide(form.whatsapp, form.pays)) {
-      setError(`Le numéro WhatsApp semble incorrect pour ${form.pays} (${chiffresSeuls(form.whatsapp).length} chiffres actuellement). Vérifie la saisie.`);
+      setError(`Le numéro WhatsApp semble incorrect pour ${form.pays} (${chiffresSeuls(form.whatsapp).length} chiffres actuellement).${indiceNumero(form.pays)} Vérifie la saisie.`);
       return;
     }
     try {
