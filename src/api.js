@@ -254,6 +254,13 @@ export const api = {
       return URL.createObjectURL(await res.blob());
     },
   },
+  reponsesClientes: {
+    liste: (jours) => request(`/api/reponses-clientes?jours=${jours}`),
+    compteur: () => request("/api/reponses-clientes/compteur"),
+    traiter: (telephone) => request("/api/reponses-clientes/traiter", { method: "POST", body: { telephone } }),
+    rouvrir: (telephone) => request("/api/reponses-clientes/rouvrir", { method: "POST", body: { telephone } }),
+    toutTraiter: (jours) => request("/api/reponses-clientes/tout-traiter", { method: "POST", body: { jours } }),
+  },
   recapReponses: {
     apercu: () => request("/api/recap-reponses/apercu"),
     envoyer: () => request("/api/recap-reponses/envoyer", { method: "POST", body: {} }),

@@ -34,6 +34,33 @@ function periodeMoisPrecedent() {
   return { dateDebut: `${base}-01`, dateFin: `${base}-${String(jour).padStart(2, "0")}`, jour };
 }
 
+// Alerte de l'administratrice : des clientes ont répondu sur WhatsApp et la réponse n'est pas encore traitée.
+function AlerteReponses({ onVoir }) {
+  const { user, fonctions } = useAuth();
+  const actif = !!user?.role?.systeme && !!fonctions?.reponsesClientes;
+  const [c, setC] = useState(null);
+  useEffect(() => {
+    if (!actif) return;
+    let vivant = true;
+    const charger = () => api.reponsesClientes.compteur().then((r) => { if (vivant) setC(r); }).catch(() => {});
+    charger();
+    const t = setInterval(charger, 120000);
+    return () => { vivant = false; clearInterval(t); };
+  }, [actif]);
+  if (!actif || !c || !c.aTraiter) return null;
+  return (
+    <button onClick={onVoir} className="w-full text-left rounded-2xl p-4 mb-4 flex items-center justify-between gap-3" style={{ background: c.stops ? "#FBEAE7" : "#FFF4E5", border: `1px solid ${c.stops ? "#B04A3B" : "#E8C58A"}` }}>
+      <span>
+        <span className="block text-sm font-semibold" style={{ color: c.stops ? "#8C3B2E" : "#7A4A12" }}>
+          {c.aTraiter} cliente{c.aTraiter > 1 ? "s ont" : " a"} répondu sur WhatsApp
+        </span>
+        <span className="block text-xs" style={{ color: "#6B5D52" }}>{c.stops ? `Dont ${c.stops} demande${c.stops > 1 ? "s" : ""} d'arrêt (STOP). ` : ""}À traiter : touchez pour lire les réponses.</span>
+      </span>
+      <span className="text-sm font-medium whitespace-nowrap" style={{ color: "#8C3B2E" }}>Voir →</span>
+    </button>
+  );
+}
+
 function AccueilJour({ onNaviguerVentes, onNaviguerFidelite, onNaviguerEtats } = {}) {
   const { user, permissions, fonctions } = useAuth();
   const estAdmin = !!user?.role?.systeme;
@@ -202,6 +229,7 @@ function AccueilJour({ onNaviguerVentes, onNaviguerFidelite, onNaviguerEtats } =
   return (
     <div>
       {erreur && <p className="text-sm mb-4 p-3 rounded-lg" style={{ color: "#B04A3B", background: "#FBEAE7" }}>⚠ {erreur}</p>}
+      <AlerteReponses onVoir={onNaviguerEtats ? () => onNaviguerEtats("reponses-clientes") : undefined} />
 
       <p className="font-display text-2xl font-semibold mb-6">
         Bonjour {user?.prenom} 👋
