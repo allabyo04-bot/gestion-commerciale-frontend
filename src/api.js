@@ -447,6 +447,7 @@ ajouterStock: (id, boutique, pointure, quantite) =>
     get: (id) => request(`/api/bons-livraison/${id}`),
     creer: (data) => request("/api/bons-livraison", { method: "POST", body: data }),
     cloturer: (id, data) => request(`/api/bons-livraison/${id}/cloturer`, { method: "POST", body: data }),
+    whatsapp: (id, data) => request(`/api/bons-livraison/${id}/whatsapp`, { method: "POST", body: data || {} }),
     annuler: (id) => request(`/api/bons-livraison/${id}/annuler`, { method: "POST" }),
   },
   soldes: {

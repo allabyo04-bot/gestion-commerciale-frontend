@@ -21,7 +21,7 @@ function debutDuMoisISO() {
 }
 
 export default function LivraisonSection() {
-  const { user } = useAuth();
+  const { user, fonctions } = useAuth();
   const estAdmin = !!user?.role?.systeme;
   const [subTab, setSubTab] = useState("nouveau");
   const [articles, setArticles] = useState([]);
@@ -63,6 +63,14 @@ export default function LivraisonSection() {
     } catch (e) { setError(e.message); }
   }, [histDateDebut, histDateFin, filtreBoutique, estAdmin]);
   useEffect(() => { charger(); }, [charger]);
+  // Message de confirmation de commande envoyé à la cliente par WhatsApp (interrupteur « livraisonWhatsapp »).
+  const [waEnCours, setWaEnCours] = useState(null);
+  const envoyerWhatsapp = async (b) => {
+    const deja = b.whatsappEnvoyeLe;
+    if (deja && !window.confirm(`Le message a déjà été envoyé à la cliente le ${new Date(deja).toLocaleString("fr-FR")}. Le renvoyer une deuxième fois ?`)) return;
+    setWaEnCours(b.id); setError("");
+    try { await api.bonsLivraison.whatsapp(b.id, { renvoyer: !!deja }); await charger(); } catch (e) { setError(e.message); } finally { setWaEnCours(null); }
+  };
 
   return (
     <div>
@@ -110,10 +118,16 @@ export default function LivraisonSection() {
                 <div>
                   <p className="font-medium text-sm">{b.numero} — {b.clientNom} {b.clientTelephone ? `(${b.clientTelephone})` : ""}</p>
                   {b.lieuLivraison && <p className="text-xs mt-0.5 font-medium" style={{ color: "#8C3B2E" }}>📍 {b.lieuLivraison}</p>}
+                  {b.whatsappEnvoyeLe && <p className="text-xs mt-0.5" style={{ color: "#2F5A3A" }}>Message WhatsApp envoyé à la cliente le {new Date(b.whatsappEnvoyeLe).toLocaleString("fr-FR")} ✓</p>}
                   <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>{b.boutique} · livreur : {b.livreurNom || "—"} · parti le {new Date(b.dateCreation).toLocaleString("fr-FR")}</p>
                   <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>{[...b.lignes.map((l) => `${l.article.designation}${l.pointure ? ` T${l.pointure}` : ""} x${l.quantite}`), ...(b.cartesLignes || []).map((c) => `Carte ${c.bonValeur.numero} (${fmt(c.bonValeur.montant)} F)`)].join(", ")}</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-wrap">
+                  {fonctions.livraisonWhatsapp && b.clientTelephone && (!b.whatsappEnvoyeLe || estAdmin) && (
+                    <button onClick={() => envoyerWhatsapp(b)} disabled={waEnCours === b.id} className="text-xs px-3 py-1.5 rounded-lg font-medium" style={{ background: waEnCours === b.id ? "#9DBFA4" : "#25D366", color: "#fff" }}>
+                      {waEnCours === b.id ? "Envoi…" : b.whatsappEnvoyeLe ? "Renvoyer sur WhatsApp" : "Envoyer sur WhatsApp"}
+                    </button>
+                  )}
                   <button onClick={() => setTicketAImprimer(b)} className="text-xs px-3 py-1.5 rounded-lg" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Réimprimer</button>
                   <button onClick={() => setBonAReconcilier(b)} className="text-xs px-3 py-1.5 rounded-lg font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>Retour du livreur</button>
                 </div>
