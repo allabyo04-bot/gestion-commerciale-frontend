@@ -43,7 +43,7 @@ const ONGLETS = [
   ["INTERRUPTEURS", "Interrupteurs", ToggleLeft],
 ];
 
-const LOTS = [["lot1", "Lot 1 — Caisse et livraisons"], ["lot2", "Lot 2 — Clientes et fidélité"], ["lot3", "Lot 3 — Analyses de ventes et de stock"], ["lot4", "Lot 4 — Dépenses, budget et objectifs"], ["lot5", "Lot 5 — Fiche article enrichie"], ["lot6", "Lot 6 — Obligations administratives"], ["lot7", "Lot 7 — Fournisseurs, achats et trésorerie"], ["lot9", "Lot 9 — Ressources humaines et paie"], ["lot10", "Lot 10 — Remise de fin de journée des livreurs"], ["publics", "Publics — Femme, Homme et Enfants (pointures par public)"], ["rappels", "Rappels par e-mail des échéances (lots 6 et 7)"], ["whatsapp", "WhatsApp automatique — réception (360dialog)"], ["recuWhatsapp", "WhatsApp — envoi du reçu en PDF (modèle approuvé par Meta requis)"], ["recuWhatsappAuto", "WhatsApp — envoi automatique du reçu à chaque vente (cliente consentante)"], ["siteEcommerce", "Site e-commerce — lecture du stock par le site, catégories du site"], ["anniversaires", "WhatsApp — message d'anniversaire automatique (chaque jour vers 9 h, hors 1er janvier ; modèle à soumettre d'abord)"], ["pilotage", "Pilotage du mois — vue d'ensemble mensuelle (ventes, clientes, campagnes, stock)"], ["campagnes", "WhatsApp — campagnes (remerciement, relance, catalogue) aux clientes qui ont consenti"], ["contactsPotentiels", "Prospects — personnes qui ont contacté Djenie sur WhatsApp sans être clientes (module séparé, campagnes prudentes)"], ["fichesLiens", "Fiches à compléter — lien personnel envoyé à la cliente, avec suivi (envoyé, ouvert, complété)"], ["controlePaiements", "Caisse — écran de contrôle des paiements avant validation de la vente (la caissière confirme ou change les moyens de paiement) et état des corrections par caissière"], ["recuAvecMerci", "Reçu avec remerciement — un seul message WhatsApp par vente (reçu PDF + remerciement), à la place du reçu seul (modèle approuvé par Meta)"], ["messagesCredit", "Crédits — message WhatsApp à la cliente après chaque versement, et quand le crédit est soldé"], ["messagesAvoir", "Avoirs — message WhatsApp à la création d'un avoir et rappel 7 jours avant la date limite"], ["relanceEnvoi", "Relance automatique — ENVOI RÉEL : 10 clientes par jour au maximum (relance à 3 mois, puis à 6 mois avec offre de 10 %) (modèles approuvés par Meta) ; allumer après avoir regardé l'aperçu"], ["banquesCarte", "Cartes bancaires : choisir la banque (BGFI, GT Bank…) à chaque paiement par carte, états et export par banque pour le rapprochement"], ["livraisonWhatsapp", "Livraison : bouton « Envoyer sur WhatsApp » sur les bons de livraison (message de confirmation de commande à la cliente) ; allumer seulement quand le modèle livraison_commande est approuvé par Meta"], ["relanceAuto", "Relance automatique — aperçu de ce qui partirait (aucun message n'est envoyé)"], ["stockCollections", "Stock — collections, recherche d'un article, comptage par les caissières, profil consultation seule, articles en veille"]];
+const LOTS = [["lot1", "Lot 1 — Caisse et livraisons"], ["lot2", "Lot 2 — Clientes et fidélité"], ["lot3", "Lot 3 — Analyses de ventes et de stock"], ["lot4", "Lot 4 — Dépenses, budget et objectifs"], ["lot5", "Lot 5 — Fiche article enrichie"], ["lot6", "Lot 6 — Obligations administratives"], ["lot7", "Lot 7 — Fournisseurs, achats et trésorerie"], ["lot9", "Lot 9 — Ressources humaines et paie"], ["lot10", "Lot 10 — Remise de fin de journée des livreurs"], ["publics", "Publics — Femme, Homme et Enfants (pointures par public)"], ["rappels", "Rappels par e-mail des échéances (lots 6 et 7)"], ["whatsapp", "WhatsApp automatique — réception (360dialog)"], ["recuWhatsapp", "WhatsApp — envoi du reçu en PDF (modèle approuvé par Meta requis)"], ["recuWhatsappAuto", "WhatsApp — envoi automatique du reçu à chaque vente (cliente consentante)"], ["siteEcommerce", "Site e-commerce — lecture du stock par le site, catégories du site"], ["anniversaires", "WhatsApp — message d'anniversaire automatique (chaque jour vers 9 h, hors 1er janvier ; modèle à soumettre d'abord)"], ["pilotage", "Pilotage du mois — vue d'ensemble mensuelle (ventes, clientes, campagnes, stock)"], ["campagnes", "WhatsApp — campagnes (remerciement, relance, catalogue) aux clientes qui ont consenti"], ["contactsPotentiels", "Prospects — personnes qui ont contacté Djenie sur WhatsApp sans être clientes (module séparé, campagnes prudentes)"], ["fichesLiens", "Fiches à compléter — lien personnel envoyé à la cliente, avec suivi (envoyé, ouvert, complété)"], ["controlePaiements", "Caisse — écran de contrôle des paiements avant validation de la vente (la caissière confirme ou change les moyens de paiement) et état des corrections par caissière"], ["recuAvecMerci", "Reçu avec remerciement — un seul message WhatsApp par vente (reçu PDF + remerciement), à la place du reçu seul (modèle approuvé par Meta)"], ["messagesCredit", "Crédits — message WhatsApp à la cliente après chaque versement, et quand le crédit est soldé"], ["messagesAvoir", "Avoirs — message WhatsApp à la création d'un avoir et rappel 7 jours avant la date limite"], ["relanceEnvoi", "Relance automatique — ENVOI RÉEL : 10 clientes par jour au maximum (relance à 3 mois, puis à 6 mois avec offre de 10 %) (modèles approuvés par Meta) ; allumer après avoir regardé l'aperçu"], ["banquesCarte", "Cartes bancaires : choisir la banque (BGFI, GT Bank…) à chaque paiement par carte, états et export par banque pour le rapprochement"], ["recapReponses", "Récapitulatif du soir des réponses WhatsApp des clientes (e-mail chaque jour vers 19 h, seulement s'il y a des réponses ; STOP signalés en tête)"], ["livraisonWhatsapp", "Livraison : bouton « Envoyer sur WhatsApp » sur les bons de livraison (message de confirmation de commande à la cliente) ; allumer seulement quand le modèle livraison_commande est approuvé par Meta"], ["relanceAuto", "Relance automatique — aperçu de ce qui partirait (aucun message n'est envoyé)"], ["stockCollections", "Stock — collections, recherche d'un article, comptage par les caissières, profil consultation seule, articles en veille"]];
 
 // Banques proposées à la caisse pour un paiement par carte. On ajoute ou on désactive : jamais de suppression,
 // car les anciens paiements gardent le nom de leur banque.
@@ -98,6 +98,7 @@ function Interrupteurs() {
         </div>
       ))}
       <RappelsEmail />
+      {fonctions.recapReponses && <RecapReponses />}
       {fonctions.whatsapp && <WhatsappEtat />}
     </div>
   );
@@ -171,6 +172,34 @@ function WhatsappEtat() {
 }
 
 // Aperçu et envoi immédiat du rappel d'échéances (le rappel automatique du matin dépend de l'interrupteur « rappels »).
+// Récapitulatif du soir des réponses WhatsApp : aperçu et envoi d'essai.
+function RecapReponses() {
+  const [apercu, setApercu] = useState(null);
+  const [message, setMessage] = useState("");
+  const [occupe, setOccupe] = useState(false);
+  const voir = async () => { try { setMessage(""); setOccupe(true); setApercu(await api.recapReponses.apercu()); } catch (e) { setMessage(e.message); } finally { setOccupe(false); } };
+  const envoyer = async () => {
+    try { setOccupe(true); const r = await api.recapReponses.envoyer(); setMessage(r.envoye ? `E-mail envoyé à ${r.destinataire} (${r.total} personne${r.total > 1 ? "s" : ""}).` : r.raison); } catch (e) { setMessage(e.message); } finally { setOccupe(false); }
+  };
+  return (
+    <div className="rounded-xl p-4 mt-4" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
+      <p className="text-sm font-medium mb-1">Récapitulatif des réponses WhatsApp</p>
+      <p className="text-xs mb-3" style={{ color: "#6B5D52" }}>Chaque soir vers 19 h, un e-mail liste les réponses reçues des clientes, avec les demandes STOP en tête. Il ne part que s'il y a au moins une réponse. Ces boutons permettent de voir et d'essayer maintenant (réponses d'aujourd'hui).</p>
+      <div className="flex gap-2 mb-2">
+        <button type="button" disabled={occupe} onClick={voir} className="px-4 py-2 rounded-full text-sm font-medium" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Voir ce qui partirait</button>
+        <button type="button" disabled={occupe} onClick={envoyer} className="px-4 py-2 rounded-full text-sm font-medium" style={{ background: "#2B2320", color: "#FBF3EC" }}>Envoyer maintenant</button>
+      </div>
+      {message && <p className="text-sm mb-2" style={{ color: "#6B5D52" }}>{message}</p>}
+      {apercu && (
+        <div className="text-xs" style={{ color: "#6B5D52" }}>
+          <p className="mb-1">Destinataire : {apercu.destinataire || "non configuré"}{apercu.configure ? "" : " — envoi non configuré sur le serveur"}</p>
+          <pre className="whitespace-pre-wrap" style={{ fontFamily: "inherit" }}>{apercu.total ? `${apercu.sujet}\n\n${apercu.texte}` : "Aucune réponse reçue aujourd'hui."}</pre>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RappelsEmail() {
   const [apercu, setApercu] = useState(null);
   const [message, setMessage] = useState("");

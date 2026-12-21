@@ -254,6 +254,10 @@ export const api = {
       return URL.createObjectURL(await res.blob());
     },
   },
+  recapReponses: {
+    apercu: () => request("/api/recap-reponses/apercu"),
+    envoyer: () => request("/api/recap-reponses/envoyer", { method: "POST", body: {} }),
+  },
   rappels: {
     apercu: () => request("/api/rappels/apercu"),
     envoyer: () => request("/api/rappels/envoyer", { method: "POST", body: {} }),
