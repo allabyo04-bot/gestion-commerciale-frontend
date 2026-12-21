@@ -481,7 +481,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
             <tbody>
               {fermeture.parMode.map((m) => (
                 <tr key={m.mode} style={{ borderTop: `1px solid ${COULEUR.bordure}` }}>
-                  <td className="py-1">{m.mode}</td>
+                  <td className="py-1">{m.mode}{m.dontReglements > 0 && <span className="block text-xs" style={{ color: COULEUR.accent }}>dont {formatFCFA(m.dontReglements)} de règlements de crédit · ventes du jour : {formatFCFA(m.montant - m.dontReglements)}</span>}</td>
                   <td className="text-right py-1">{formatFCFA(m.montant)}</td>
                 </tr>
               ))}
@@ -669,13 +669,14 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
                           <ChevronDown size={14} style={{ transform: modeOuvert === r.mode ? "none" : "rotate(-90deg)", color: COULEUR.texteDoux }} />
                           {MODES_PAIEMENT.find((m) => m.id === r.mode)?.label || r.mode}
                         </span>
+                        {r.dontReglements > 0 && <span className="block text-xs pl-5" style={{ color: COULEUR.accent }}>dont {formatFCFA(r.dontReglements)} de règlements de crédit · ventes du jour : {formatFCFA(r.montant - r.dontReglements)}</span>}
                       </td>
                       <td className="text-right px-4 py-2">{r.nombre}</td>
                       <td className="text-right px-4 py-2 whitespace-nowrap">{formatFCFA(r.montant)}</td>
                     </tr>
                     {modeOuvert === r.mode && (r.detail || []).map((d, i) => (
                       <tr key={i} style={{ background: COULEUR.fond, color: COULEUR.texteDoux }}>
-                        <td className="px-4 py-1.5 pl-10 text-xs">{d.venteNumero} · {d.clientNom}</td>
+                        <td className="px-4 py-1.5 pl-10 text-xs">{d.reglement ? <strong style={{ color: COULEUR.accent }}>Règlement de crédit · </strong> : null}{d.venteNumero} · {d.clientNom}{d.reglement && d.venteDate ? ` (vente du ${new Date(d.venteDate).toLocaleDateString("fr-FR")})` : ""}</td>
                         <td className="text-right px-4 py-1.5 text-xs">{d.heure ? new Date(d.heure).toLocaleString("fr-FR") : ""}</td>
                         <td className="text-right px-4 py-1.5 text-xs whitespace-nowrap">{formatFCFA(d.montant)}</td>
                       </tr>
