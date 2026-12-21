@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Plus, X, Search, Printer, Truck, CheckCircle2, RotateCcw, AlertTriangle, Percent, Clock, XCircle } from "lucide-react";
 import { api } from "../api.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import ChoixBanque, { banqueManquante } from "../components/ChoixBanque.jsx";
 import { usePointures } from "../publics.js";
 import { BOUTIQUES, POINTURES, CLIENT_POINTURES, MODES_PAIEMENT, fmt, FICHES_LIVRAISON_ACTIF, SEUIL_AVERTISSEMENT_LIVRAISON, BONUS_A_APPELER_ACTIF } from "../constants.js";
 import { Field, ErrorBanner, inputStyle, selectStyle } from "../components/Shared.jsx";
@@ -248,6 +249,7 @@ function NouveauBonForm({ articles, boutiqueDefaut, clients, onCree, onError, on
   const [envoiEnCours, setEnvoiEnCours] = useState(false);
   const [avance, setAvance] = useState("");
   const [avanceModePaiement, setAvanceModePaiement] = useState("especes");
+  const [avanceBanque, setAvanceBanque] = useState("");
   const [avanceOuvert, setAvanceOuvert] = useState(false);
   const [notesOuvert, setNotesOuvert] = useState(false);
 
@@ -348,6 +350,7 @@ function NouveauBonForm({ articles, boutiqueDefaut, clients, onCree, onError, on
     if (lignes.length === 0 && cartesCadeaux.length === 0) { onError("Ajoute au moins un article ou une carte cadeau au bon de livraison."); return; }
     const avanceNum = Number(avance) || 0;
     if (avanceNum > 0 && !avanceModePaiement) { onError("Choisis le mode de paiement de l'avance."); return; }
+    if (avanceNum > 0 && avanceModePaiement === "carte" && fonctions.banquesCarte && !avanceBanque) { onError("Avance par carte : choisis la banque (BGFI, GT Bank…)."); return; }
     // Chantier "livraisons" : une livraison = une cliente. Au-delà de quelques paires, on demande de confirmer
     // (jamais bloquant : une cliente peut très bien commander plusieurs paires).
     if (FICHES_LIVRAISON_ACTIF) {
@@ -362,7 +365,7 @@ function NouveauBonForm({ articles, boutiqueDefaut, clients, onCree, onError, on
         consentementWhatsapp: fonctions.recuWhatsapp && consentementWa ? true : undefined,
         consentementOffres: fonctions.campagnes && consentementOffres ? true : undefined,
         clientPointure: (clientId || rechercheTel?.trouve) ? undefined : (clientPointure || undefined), commune, quartier: quartier.trim() || undefined, livreurId, notes: notes || undefined,
-        avance: avanceNum, avanceModePaiement: avanceNum > 0 ? avanceModePaiement : undefined,
+        avance: avanceNum, avanceModePaiement: avanceNum > 0 ? avanceModePaiement : undefined, avanceBanque: avanceNum > 0 && avanceModePaiement === "carte" ? avanceBanque : undefined,
         lignes: lignes.map(({ articleId, pointure, quantite }) => ({ articleId, pointure, quantite })),
         cartesCadeaux: cartesCadeaux.map(({ numero }) => ({ numero })),
       });
@@ -588,6 +591,7 @@ function NouveauBonForm({ articles, boutiqueDefaut, clients, onCree, onError, on
                       <select value={avanceModePaiement} onChange={(e) => setAvanceModePaiement(e.target.value)} style={champ}>
                         {MODES_PAIEMENT.filter((m) => m.id !== "bon_achat" && m.id !== "avoir").map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                       </select>
+                      <ChoixBanque mode={avanceModePaiement} value={avanceBanque} onChange={setAvanceBanque} style={champ} />
                     </div>
                   )}
                 </div>
@@ -692,6 +696,7 @@ function BonLivraisonTicket({ bon, onClose }) {
 // RÉCONCILIATION — retour du livreur : chaque ligne devient Vendu / Retourné / Perdu.
 // ------------------------------------------------------------
 function ReconciliationModal({ bon, clients, onClose, onCloture, onError }) {
+  const { fonctions } = useAuth();
   const [statuts, setStatuts] = useState(Object.fromEntries(bon.lignes.map((l) => [l.id, "VENDU"])));
   const [statutsCartes, setStatutsCartes] = useState(Object.fromEntries((bon.cartesLignes || []).map((c) => [c.id, "VENDU"])));
   const [clientId, setClientId] = useState(bon.clientId || "");
@@ -750,12 +755,13 @@ function ReconciliationModal({ bon, clients, onClose, onCloture, onError }) {
       if (typeVente === "Comptant" && totalPaye < totalAEncaisser) { onError(`Le total payé (avance comprise) est inférieur au total des articles et cartes vendus. Il manque ${fmt(totalAEncaisser - totalPaye)} F.`); return; }
       if (typeVente === "Credit" && totalPaye > totalAEncaisser) { onError("Le montant payé (avance comprise) ne peut pas dépasser le total pour une vente à crédit."); return; }
     }
+    if (banqueManquante(fonctions, paiements.filter((p) => Number(p.montant) > 0))) { onError("Paiement par carte : choisis la banque (BGFI, GT Bank…)."); return; }
     setEnvoiEnCours(true);
     try {
       const res = await api.bonsLivraison.cloturer(bon.id, {
         clientId: clientId || undefined, typeVente,
         demandeRemiseId: demandeRemise && demandeRemise.statut !== "REFUSEE" && lignesVendues.length > 0 ? demandeRemise.id : undefined,
-        paiements: (lignesVendues.length > 0 || cartesVendues.length > 0) ? paiements.filter((p) => Number(p.montant) > 0).map((p) => ({ mode: p.mode, montant: Number(p.montant) })) : [],
+        paiements: (lignesVendues.length > 0 || cartesVendues.length > 0) ? paiements.filter((p) => Number(p.montant) > 0).map((p) => ({ mode: p.mode, montant: Number(p.montant), banque: p.mode === "carte" ? p.banque : undefined })) : [],
         lignes: bon.lignes.map((l) => ({ ligneId: l.id, statut: statuts[l.id] })),
         cartes: (bon.cartesLignes || []).map((c) => ({ ligneCarteId: c.id, statut: statutsCartes[c.id] })),
       });
@@ -883,6 +889,7 @@ function ReconciliationModal({ bon, clients, onClose, onCloture, onError }) {
                 </select>
                 <input type="number" value={p.montant} onChange={(e) => majPaiement(p.id, "montant", e.target.value)} placeholder="Montant" style={{ ...selectStyle, width: "140px" }} />
                 {paiements.length > 1 && <button onClick={() => retirerPaiement(p.id)} style={{ color: "#B04A3B" }}><X size={14} /></button>}
+                <ChoixBanque mode={p.mode} value={p.banque} onChange={(v) => majPaiement(p.id, "banque", v)} className="" style={{ ...selectStyle, width: "150px" }} />
               </div>
             ))}
             <button onClick={ajouterPaiement} className="text-xs" style={{ color: "#8C3B2E" }}>+ Ajouter un mode de paiement</button>

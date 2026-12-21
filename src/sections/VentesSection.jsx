@@ -6,6 +6,7 @@ import { usePointures } from "../publics.js";
 import { BOUTIQUES, POINTURES, CIVILITES, MOIS, JOURS, COMMUNES, MODES_VENTE, MODES_PAIEMENT, INFOS_BOUTIQUE, MESSAGE_FIN_TICKET, PAYS_INDICATIF, FIDELITE_ACTIF, libelleModeVente, fmt } from "../constants.js";
 import { Field, ErrorBanner, inputStyle } from "../components/Shared.jsx";
 import ControleReglement from "../components/ControleReglement.jsx";
+import ChoixBanque, { banqueManquante } from "../components/ChoixBanque.jsx";
 import { DestinationExpedition } from "../components/LieuxChamps.jsx";
 
 function uid() { return `tmp_${Date.now()}_${Math.floor(Math.random() * 10000)}`; }
@@ -301,6 +302,7 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
     if (typeVente === "Credit" && !clientId && !nouvelleCliente) { setError("Un client est obligatoire pour une vente a credit."); return; }
     if (modeVente === "Expédition" && (!expeditionZone || !expeditionLieu.trim())) { setError("Précise la destination de l'expédition (en Côte d'Ivoire : la ville ; hors Côte d'Ivoire : le pays)."); return; }
     if (typeVente === "Comptant" && totalPaye < totalNet) { setError("Le total paye est inferieur au total de la vente."); return; }
+    if (banqueManquante(fonctions, paiements)) { setControleOuvert(false); setError("Paiement par carte : choisis la banque (BGFI, GT Bank…) avant de valider."); return; }
     if (fonctions.controlePaiements && controleFait !== true) {
       controleInitial.current = { ...Object.fromEntries(paiements.map((p) => [p.id, p.mode])), ...controleInitial.current };
       setError(""); setControleOuvert(true);
@@ -322,7 +324,7 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
         demandeRemiseId: demandeRemise && demandeRemise.statut !== "REFUSEE" ? demandeRemise.id : undefined,
         lignes: lignes.map(({ articleId, pointure, quantite }) => ({ articleId, pointure, quantite })),
         cartesCadeauxAEmettre: cartesCadeauxPanier.map(({ numero }) => ({ numero })),
-        paiements: paiements.map((p) => ({ mode: p.mode, montant: Number(p.montant), carteNumero: (p.mode === "bon_achat" || p.mode === "avoir") ? p.carteNumero : undefined })),
+        paiements: paiements.map((p) => ({ mode: p.mode, montant: Number(p.montant), banque: p.mode === "carte" ? p.banque : undefined, carteNumero: (p.mode === "bon_achat" || p.mode === "avoir") ? p.carteNumero : undefined })),
         controleModifs: controleModifs.length ? controleModifs : undefined,
       });
       setReceipt(vente);
@@ -742,6 +744,7 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
                         <input type="number" min="0" value={p.montant} onChange={(e) => updatePaiement(p.id, { montant: e.target.value })} style={{ ...inputStyle, marginTop: 0 }} />
                         <button onClick={() => removePaiement(p.id)} style={{ color: "#B04A3B" }}><Minus size={14} /></button>
                       </div>
+                      <ChoixBanque mode={p.mode} value={p.banque} onChange={(v) => updatePaiement(p.id, { banque: v })} className="mt-1" />
                       {(p.mode === "bon_achat" || p.mode === "avoir") && (
                         <input value={p.carteNumero} onChange={(e) => updatePaiement(p.id, { carteNumero: e.target.value })} onBlur={() => verifierEtRemplirCarte(p)} placeholder={p.mode === "avoir" ? "Numero de l'avoir" : "Numero de la carte cadeau"} style={{ ...inputStyle, marginTop: "6px" }} />
                       )}
@@ -781,6 +784,7 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
                                 </select>
                               </div>
                             )}
+                            <ChoixBanque mode={p.mode} value={p.banque} onChange={(v) => updatePaiement(p.id, { banque: v })} />
                           </div>
                         );
                       })}
@@ -941,14 +945,14 @@ export function ReceiptModal({ vente, onClose, onCorrige }) {
   const adminRecu = !!user?.role?.systeme;
   // Correction d'un moyen de paiement saisi par erreur (administratrice seulement) : seul le moyen change, jamais le montant.
   const [paiementsRecu, setPaiementsRecu] = useState(vente.paiements);
-  const [correction, setCorrection] = useState({ id: null, mode: "", motif: "", enCours: false, message: null });
+  const [correction, setCorrection] = useState({ id: null, mode: "", banque: "", motif: "", enCours: false, message: null });
   const MODES_CORRIGEABLES = MODES_PAIEMENT.filter((m) => m.id !== "bon_achat" && m.id !== "avoir");
   const libelleMode = (id) => MODES_PAIEMENT.find((m) => m.id === id)?.label || id;
   const enregistrerCorrection = async () => {
     setCorrection((c) => ({ ...c, enCours: true, message: null }));
     try {
-      await api.ventes.corrigerModePaiement(correction.id, { mode: correction.mode, motif: correction.motif });
-      setPaiementsRecu((liste) => liste.map((p) => (p.id === correction.id ? { ...p, mode: correction.mode } : p)));
+      await api.ventes.corrigerModePaiement(correction.id, { mode: correction.mode, motif: correction.motif, banque: correction.mode === "carte" ? correction.banque : undefined });
+      setPaiementsRecu((liste) => liste.map((p) => (p.id === correction.id ? { ...p, mode: correction.mode, banque: correction.mode === "carte" ? correction.banque : null } : p)));
       setCorrection({ id: null, mode: "", motif: "", enCours: false, message: { ok: true, texte: "Moyen de paiement corrigé. La fermeture de caisse est à jour." } });
       if (onCorrige) onCorrige();
     } catch (e) { setCorrection((c) => ({ ...c, enCours: false, message: { ok: false, texte: e.message } })); }
@@ -1081,7 +1085,7 @@ const totalPayeRecu = paiementsRecu.reduce((s, p) => s + p.montant, 0);
           </div>
         )}
         <div className="mt-2 space-y-1">
-          {paiementsRecu.map((p) => <div key={p.id} className="flex justify-between gap-2 text-xs" style={{ color: "#6B5D52" }}><span>{MODES_PAIEMENT.find((m) => m.id === p.mode)?.label}</span><span className="whitespace-nowrap">{fmt(p.montant)} F</span></div>)}
+          {paiementsRecu.map((p) => <div key={p.id} className="flex justify-between gap-2 text-xs" style={{ color: "#6B5D52" }}><span>{MODES_PAIEMENT.find((m) => m.id === p.mode)?.label}{p.banque ? ` · ${p.banque}` : ""}</span><span className="whitespace-nowrap">{fmt(p.montant)} F</span></div>)}
           {vente.monnaieRendue > 0 && <div className="flex justify-between gap-2 text-xs font-medium" style={{ color: "#3F6B4A" }}><span>Monnaie rendue</span><span className="whitespace-nowrap">{fmt(vente.monnaieRendue)} F</span></div>}
         </div>
 
@@ -1116,8 +1120,9 @@ const totalPayeRecu = paiementsRecu.reduce((s, p) => s + p.montant, 0);
                   <div className="mt-2 space-y-2">
                     <select value={correction.mode} onChange={(e) => setCorrection({ ...correction, mode: e.target.value, confirmer: false })} style={{ ...inputStyle, marginTop: 0 }}>
                       <option value="">Bon moyen de paiement…</option>
-                      {MODES_CORRIGEABLES.filter((m) => m.id !== p.mode).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                      {MODES_CORRIGEABLES.filter((m) => m.id !== p.mode || (m.id === "carte" && fonctions.banquesCarte)).map((m) => <option key={m.id} value={m.id}>{m.id === p.mode ? `${m.label} — changer la banque` : m.label}</option>)}
                     </select>
+                    <ChoixBanque mode={correction.mode} value={correction.banque} onChange={(v) => setCorrection({ ...correction, banque: v, confirmer: false })} className="" />
                     <input value={correction.motif} onChange={(e) => setCorrection({ ...correction, motif: e.target.value })} placeholder="Motif (facultatif)" style={{ ...inputStyle, marginTop: 0 }} />
                     {correction.confirmer && correction.mode && (
                       <div className="p-2 rounded-lg text-xs" style={{ background: "#FFF4E5", border: "1px solid #F0D4A8", color: "#7A4A12" }}>
@@ -1126,7 +1131,7 @@ const totalPayeRecu = paiementsRecu.reduce((s, p) => s + p.montant, 0);
                     )}
                     <div className="flex gap-2">
                       {!correction.confirmer ? (
-                        <button onClick={() => setCorrection((c) => ({ ...c, confirmer: true }))} disabled={!correction.mode} className="px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC", opacity: !correction.mode ? 0.5 : 1 }}>Enregistrer la correction</button>
+                        <button onClick={() => setCorrection((c) => ({ ...c, confirmer: true }))} disabled={!correction.mode || (correction.mode === "carte" && fonctions.banquesCarte && !correction.banque)} className="px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC", opacity: !correction.mode ? 0.5 : 1 }}>Enregistrer la correction</button>
                       ) : (
                         <button onClick={enregistrerCorrection} disabled={!correction.mode || correction.enCours} className="px-3 py-1.5 rounded-lg text-xs font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC", opacity: !correction.mode || correction.enCours ? 0.5 : 1 }}>{correction.enCours ? "Enregistrement…" : "Oui, confirmer"}</button>
                       )}
@@ -1423,7 +1428,7 @@ function RetoursSection({ ventes, articles, boutique, onDone }) {
         nouvellePointure: type === "Echange" ? nouvellePointure : undefined,
         nouvelArticleId: type === "Echange" && modeEchange === "article" ? nouvelArticle.id : undefined,
         paiements: type === "Echange" && modeEchange === "article" && difference > 0
-          ? paiementsSupplement.filter((p) => Number(p.montant) > 0).map((p) => ({ mode: p.mode, montant: Number(p.montant) })) : undefined,
+          ? paiementsSupplement.filter((p) => Number(p.montant) > 0).map((p) => ({ mode: p.mode, montant: Number(p.montant), banque: p.mode === "carte" ? p.banque : undefined })) : undefined,
         demandeRemiseId: type === "Echange" && modeEchange === "article" && difference > 0 && demandeRemiseEchange && demandeRemiseEchange.statut !== "REFUSEE" ? demandeRemiseEchange.id : undefined,
         motif, boutique,
         montantRembourse: type === "Retour" ? Number(montantRembourse) : undefined,
@@ -1618,6 +1623,7 @@ function RetoursSection({ ventes, articles, boutique, onDone }) {
                           <select value={p.mode} onChange={(e) => majPaiementSupplement(p.id, "mode", e.target.value)} style={{ ...inputStyle, marginTop: 0, flex: 1 }}>
                             {MODES_PAIEMENT.filter((m) => m.id !== "bon_achat" && m.id !== "avoir").map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                           </select>
+                          <ChoixBanque mode={p.mode} value={p.banque} onChange={(v) => majPaiementSupplement(p.id, "banque", v)} className="" style={{ width: "150px" }} />
                           <input type="number" value={p.montant} onChange={(e) => majPaiementSupplement(p.id, "montant", e.target.value)} placeholder="Montant" style={{ ...inputStyle, marginTop: 0, width: "120px" }} />
                           {paiementsSupplement.length > 1 && <button onClick={() => retirerPaiementSupplement(p.id)} style={{ color: "#B04A3B" }}><X size={14} /></button>}
                         </div>
@@ -1772,11 +1778,13 @@ function RetourEchangeReceiptModal({ recu, onClose }) {
 }
 
 function CartesCadeauxSection({ boutique, estAdmin }) {
+  const { fonctions } = useAuth();
   const [cartes, setCartes] = useState([]);
   const [numero, setNumero] = useState("");
   const [montant, setMontant] = useState("");
   const [dateValidite, setDateValidite] = useState("");
   const [modePaiement, setModePaiement] = useState("especes");
+  const [banqueCarte, setBanqueCarte] = useState("");
   const [historique, setHistorique] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
@@ -1824,8 +1832,9 @@ function CartesCadeauxSection({ boutique, estAdmin }) {
 
   const creer = async () => {
     if (!montant) { setError("Le montant est obligatoire."); return; }
+    if (!historique && modePaiement === "carte" && fonctions.banquesCarte && !banqueCarte) { setError("Paiement par carte : choisis la banque (BGFI, GT Bank…)."); return; }
     try {
-      await api.bonsValeur.create({ numero: numero.trim() || undefined, montant: Number(montant), dateValidite: dateValidite || undefined, boutique, modePaiement: historique ? undefined : modePaiement, historique });
+      await api.bonsValeur.create({ numero: numero.trim() || undefined, montant: Number(montant), dateValidite: dateValidite || undefined, boutique, banque: !historique && modePaiement === "carte" ? banqueCarte : undefined, modePaiement: historique ? undefined : modePaiement, historique });
       setNumero(""); setMontant(""); setDateValidite(""); setHistorique(false); setError(""); load();
     } catch (e) { setError(e.message); }
   };
@@ -1896,6 +1905,7 @@ function CartesCadeauxSection({ boutique, estAdmin }) {
             <select value={modePaiement} onChange={(e) => setModePaiement(e.target.value)} style={inputStyle}>
               {MODES_PAIEMENT.filter((m) => m.id !== "bon_achat" && m.id !== "avoir").map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
             </select>
+            <ChoixBanque mode={modePaiement} value={banqueCarte} onChange={setBanqueCarte} />
           </Field>
         )}
         <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>
@@ -2072,6 +2082,7 @@ function CreditSection({ estAdmin, onDone }) {
   const [chargement, setChargement] = useState(true);
   const [venteSel, setVenteSel] = useState(null);
   const [mode, setMode] = useState("especes");
+  const [banque, setBanque] = useState("");
   const [montant, setMontant] = useState("");
   const [carteNumero, setCarteNumero] = useState("");
   const [error, setError] = useState("");
@@ -2110,9 +2121,10 @@ function CreditSection({ estAdmin, onDone }) {
 
   const enregistrerReglement = async () => {
     if (!montant || Number(montant) <= 0) { setError("Le montant doit etre positif."); return; }
+    if (mode === "carte" && fonctionsCredit.banquesCarte && !banque) { setError("Paiement par carte : choisis la banque (BGFI, GT Bank…)."); return; }
     try {
       const resultat = await api.ventes.reglement(venteSel.id, {
-        mode, montant: Number(montant), carteNumero: (mode === "bon_achat" || mode === "avoir") ? carteNumero : undefined,
+        mode, montant: Number(montant), banque: mode === "carte" ? banque : undefined, carteNumero: (mode === "bon_achat" || mode === "avoir") ? carteNumero : undefined,
       });
       setRecuReglement(resultat);
       setVenteSel(null);
@@ -2239,6 +2251,7 @@ function CreditSection({ estAdmin, onDone }) {
               <select value={mode} onChange={(e) => { const m = e.target.value; setMode(m); if (m === "bon_achat" || m === "avoir") setMontant(""); else setMontant(venteSel.resteAPayer); }} style={inputStyle}>
                 {MODES_PAIEMENT.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>
+              <ChoixBanque mode={mode} value={banque} onChange={setBanque} />
             </Field>
             <Field label="Montant (F CFA)">
               <input type="number" min="0" max={venteSel.resteAPayer} value={montant} onChange={(e) => setMontant(e.target.value)} style={inputStyle} />
@@ -2251,11 +2264,11 @@ function CreditSection({ estAdmin, onDone }) {
                 }} style={inputStyle} />
               </Field>
             )}
-            <button onClick={() => { if (!montant || Number(montant) <= 0) { setError("Le montant doit etre positif."); return; } if (fonctionsCredit.controlePaiements) { setError(""); setControleReg(true); } else enregistrerReglement(); }} className="mt-4 w-full px-4 py-2.5 rounded-lg text-sm font-medium" style={{ background: "#3F6B4A", color: "#F3F7F3" }}>Valider le reglement</button>
+            <button onClick={() => { if (!montant || Number(montant) <= 0) { setError("Le montant doit etre positif."); return; } if (mode === "carte" && fonctionsCredit.banquesCarte && !banque) { setError("Paiement par carte : choisis la banque (BGFI, GT Bank…)."); return; } if (fonctionsCredit.controlePaiements) { setError(""); setControleReg(true); } else enregistrerReglement(); }} className="mt-4 w-full px-4 py-2.5 rounded-lg text-sm font-medium" style={{ background: "#3F6B4A", color: "#F3F7F3" }}>Valider le reglement</button>
           </div>
           {controleReg && (
             <ControleReglement titre={`Règlement de la vente ${venteSel.numero}`} mode={mode} montant={montant} resteApres={Math.max(0, venteSel.resteAPayer - (Number(montant) || 0))}
-              onChangerMode={(m) => setMode(m)} onRetour={() => setControleReg(false)} onConfirmer={() => { setControleReg(false); enregistrerReglement(); }} />
+              onChangerMode={(m) => setMode(m)} banque={banque} onChangerBanque={setBanque} onRetour={() => setControleReg(false)} onConfirmer={() => { setControleReg(false); enregistrerReglement(); }} />
           )}
         </div>
       )}

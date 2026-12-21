@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { api } from "../api.js";
-import { Eye, Percent, Truck, ListChecks, ShieldCheck, ToggleLeft } from "lucide-react";
+import { Eye, Percent, Truck, ListChecks, ShieldCheck, ToggleLeft, CreditCard } from "lucide-react";
+import { oublierBanques } from "../components/ChoixBanque.jsx";
 import { FICHES_LIVRAISON_ACTIF } from "../constants.js";
 import { JournalGeneral, FichesClients, RemisesParCaissiere, ControleLivraisons } from "./JournalAuditSection.jsx";
 import { Statistiques, Gestion } from "./LieuxLivreursView.jsx";
@@ -38,10 +39,45 @@ const ONGLETS = [
   ["LIVRAISONS", "Livraisons", Truck],
   ["LISTES", "Listes", ListChecks],
   ["ACCES", "Utilisateurs et rôles", ShieldCheck],
+  ["BANQUES", "Banques des cartes", CreditCard],
   ["INTERRUPTEURS", "Interrupteurs", ToggleLeft],
 ];
 
-const LOTS = [["lot1", "Lot 1 — Caisse et livraisons"], ["lot2", "Lot 2 — Clientes et fidélité"], ["lot3", "Lot 3 — Analyses de ventes et de stock"], ["lot4", "Lot 4 — Dépenses, budget et objectifs"], ["lot5", "Lot 5 — Fiche article enrichie"], ["lot6", "Lot 6 — Obligations administratives"], ["lot7", "Lot 7 — Fournisseurs, achats et trésorerie"], ["lot9", "Lot 9 — Ressources humaines et paie"], ["lot10", "Lot 10 — Remise de fin de journée des livreurs"], ["publics", "Publics — Femme, Homme et Enfants (pointures par public)"], ["rappels", "Rappels par e-mail des échéances (lots 6 et 7)"], ["whatsapp", "WhatsApp automatique — réception (360dialog)"], ["recuWhatsapp", "WhatsApp — envoi du reçu en PDF (modèle approuvé par Meta requis)"], ["recuWhatsappAuto", "WhatsApp — envoi automatique du reçu à chaque vente (cliente consentante)"], ["siteEcommerce", "Site e-commerce — lecture du stock par le site, catégories du site"], ["anniversaires", "WhatsApp — message d'anniversaire automatique (chaque jour vers 9 h, hors 1er janvier ; modèle à soumettre d'abord)"], ["pilotage", "Pilotage du mois — vue d'ensemble mensuelle (ventes, clientes, campagnes, stock)"], ["campagnes", "WhatsApp — campagnes (remerciement, relance, catalogue) aux clientes qui ont consenti"], ["contactsPotentiels", "Prospects — personnes qui ont contacté Djenie sur WhatsApp sans être clientes (module séparé, campagnes prudentes)"], ["fichesLiens", "Fiches à compléter — lien personnel envoyé à la cliente, avec suivi (envoyé, ouvert, complété)"], ["controlePaiements", "Caisse — écran de contrôle des paiements avant validation de la vente (la caissière confirme ou change les moyens de paiement) et état des corrections par caissière"], ["recuAvecMerci", "Reçu avec remerciement — un seul message WhatsApp par vente (reçu PDF + remerciement), à la place du reçu seul (modèle approuvé par Meta)"], ["messagesCredit", "Crédits — message WhatsApp à la cliente après chaque versement, et quand le crédit est soldé"], ["messagesAvoir", "Avoirs — message WhatsApp à la création d'un avoir et rappel 7 jours avant la date limite"], ["relanceEnvoi", "Relance automatique — ENVOI RÉEL : 10 clientes par jour au maximum (relance à 3 mois, puis à 6 mois avec offre de 10 %) (modèles approuvés par Meta) ; allumer après avoir regardé l'aperçu"], ["livraisonWhatsapp", "Livraison : bouton « Envoyer sur WhatsApp » sur les bons de livraison (message de confirmation de commande à la cliente) ; allumer seulement quand le modèle livraison_commande est approuvé par Meta"], ["relanceAuto", "Relance automatique — aperçu de ce qui partirait (aucun message n'est envoyé)"], ["stockCollections", "Stock — collections, recherche d'un article, comptage par les caissières, profil consultation seule, articles en veille"]];
+const LOTS = [["lot1", "Lot 1 — Caisse et livraisons"], ["lot2", "Lot 2 — Clientes et fidélité"], ["lot3", "Lot 3 — Analyses de ventes et de stock"], ["lot4", "Lot 4 — Dépenses, budget et objectifs"], ["lot5", "Lot 5 — Fiche article enrichie"], ["lot6", "Lot 6 — Obligations administratives"], ["lot7", "Lot 7 — Fournisseurs, achats et trésorerie"], ["lot9", "Lot 9 — Ressources humaines et paie"], ["lot10", "Lot 10 — Remise de fin de journée des livreurs"], ["publics", "Publics — Femme, Homme et Enfants (pointures par public)"], ["rappels", "Rappels par e-mail des échéances (lots 6 et 7)"], ["whatsapp", "WhatsApp automatique — réception (360dialog)"], ["recuWhatsapp", "WhatsApp — envoi du reçu en PDF (modèle approuvé par Meta requis)"], ["recuWhatsappAuto", "WhatsApp — envoi automatique du reçu à chaque vente (cliente consentante)"], ["siteEcommerce", "Site e-commerce — lecture du stock par le site, catégories du site"], ["anniversaires", "WhatsApp — message d'anniversaire automatique (chaque jour vers 9 h, hors 1er janvier ; modèle à soumettre d'abord)"], ["pilotage", "Pilotage du mois — vue d'ensemble mensuelle (ventes, clientes, campagnes, stock)"], ["campagnes", "WhatsApp — campagnes (remerciement, relance, catalogue) aux clientes qui ont consenti"], ["contactsPotentiels", "Prospects — personnes qui ont contacté Djenie sur WhatsApp sans être clientes (module séparé, campagnes prudentes)"], ["fichesLiens", "Fiches à compléter — lien personnel envoyé à la cliente, avec suivi (envoyé, ouvert, complété)"], ["controlePaiements", "Caisse — écran de contrôle des paiements avant validation de la vente (la caissière confirme ou change les moyens de paiement) et état des corrections par caissière"], ["recuAvecMerci", "Reçu avec remerciement — un seul message WhatsApp par vente (reçu PDF + remerciement), à la place du reçu seul (modèle approuvé par Meta)"], ["messagesCredit", "Crédits — message WhatsApp à la cliente après chaque versement, et quand le crédit est soldé"], ["messagesAvoir", "Avoirs — message WhatsApp à la création d'un avoir et rappel 7 jours avant la date limite"], ["relanceEnvoi", "Relance automatique — ENVOI RÉEL : 10 clientes par jour au maximum (relance à 3 mois, puis à 6 mois avec offre de 10 %) (modèles approuvés par Meta) ; allumer après avoir regardé l'aperçu"], ["banquesCarte", "Cartes bancaires : choisir la banque (BGFI, GT Bank…) à chaque paiement par carte, états et export par banque pour le rapprochement"], ["livraisonWhatsapp", "Livraison : bouton « Envoyer sur WhatsApp » sur les bons de livraison (message de confirmation de commande à la cliente) ; allumer seulement quand le modèle livraison_commande est approuvé par Meta"], ["relanceAuto", "Relance automatique — aperçu de ce qui partirait (aucun message n'est envoyé)"], ["stockCollections", "Stock — collections, recherche d'un article, comptage par les caissières, profil consultation seule, articles en veille"]];
+
+// Banques proposées à la caisse pour un paiement par carte. On ajoute ou on désactive : jamais de suppression,
+// car les anciens paiements gardent le nom de leur banque.
+function BanquesCarte() {
+  const [banques, setBanques] = useState([]);
+  const [nom, setNom] = useState("");
+  const [erreur, setErreur] = useState("");
+  const charger = async () => { try { setBanques(await api.banquesCarte.listerToutes()); } catch (e) { setErreur(e.message); } };
+  useEffect(() => { charger(); }, []);
+  const ajouter = async () => {
+    if (!nom.trim()) return;
+    try { setErreur(""); await api.banquesCarte.ajouter(nom.trim()); setNom(""); oublierBanques(); await charger(); } catch (e) { setErreur(e.message); }
+  };
+  const basculer = async (b) => {
+    try { setErreur(""); await api.banquesCarte.changerEtat(b.id, !b.actif); oublierBanques(); await charger(); } catch (e) { setErreur(e.message); }
+  };
+  return (
+    <div className="max-w-xl">
+      <p className="text-sm mb-4" style={{ color: "#6B5D52" }}>Ces banques sont proposées aux caissières quand une cliente paie par carte bancaire. Ajoute une banque ici quand tu reçois un nouveau terminal : rien à programmer. Une banque désactivée n'est plus proposée, mais ses anciens paiements restent dans les états.</p>
+      {erreur && <p className="text-sm mb-3" style={{ color: "#B04A3B" }}>{erreur}</p>}
+      {banques.map((b) => (
+        <div key={b.id} className="flex items-center justify-between rounded-xl p-4 mb-2" style={{ background: "#FFFFFF", border: "1px solid #EAE1D2" }}>
+          <div><p className="text-sm font-medium">{b.nom}</p><p className="text-xs" style={{ color: "#6B5D52" }}>{b.actif ? "Proposée à la caisse" : "Désactivée"}</p></div>
+          <button type="button" onClick={() => basculer(b)} className="px-4 py-2 rounded-full text-sm font-medium"
+            style={b.actif ? { background: "#3F6B4A", color: "#F3F7F3" } : { background: "transparent", color: "#6B5D52", border: "1px solid #DDD3C4" }}>{b.actif ? "Active" : "Désactivée"}</button>
+        </div>
+      ))}
+      <div className="flex gap-2 mt-3">
+        <input value={nom} onChange={(e) => setNom(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") ajouter(); }} placeholder="Nom de la nouvelle banque (ex : Ecobank)" style={{ flex: 1, padding: "8px 10px", borderRadius: "8px", border: "1px solid #DDD3C4", fontSize: "14px" }} />
+        <button type="button" onClick={ajouter} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "#8C3B2E", color: "#FBF3EC" }}>Ajouter</button>
+      </div>
+    </div>
+  );
+}
 
 // Réservé au développeur : allume ou éteint les nouveautés de chaque lot, sans toucher au code.
 function Interrupteurs() {
@@ -173,7 +209,7 @@ export default function AdministrationSection({ ongletInitial = "SUIVI", peutGer
   const lot1 = !!fonctions.lot1;
   const developpeur = ["phil"].includes(String(user?.login || "").toLowerCase()) || String(user?.prenom || "").toLowerCase() === "phil";
   const [vue, setVue] = useState(ongletInitial);
-  const onglets = ONGLETS.filter(([id]) => (id !== "ACCES" || peutGererAcces) && (id !== "INTERRUPTEURS" || developpeur));
+  const onglets = ONGLETS.filter(([id]) => (id !== "ACCES" || peutGererAcces) && (id !== "INTERRUPTEURS" || developpeur) && (id !== "BANQUES" || fonctions.banquesCarte));
   // Lot 1 (B5) : les statistiques lieux et livreurs passent dans le menu États
   const itemsLivraisons = [...(lot1 ? [] : [["STATS", "Statistiques lieux et livreurs"]]), ...(FICHES_LIVRAISON_ACTIF ? [["CONTROLE", "Contrôle des livraisons"]] : [])];
   return (
@@ -189,6 +225,7 @@ export default function AdministrationSection({ ongletInitial = "SUIVI", peutGer
         </SousOnglets>
       )}
       {vue === "REMISES" && <RemisesParCaissiere />}
+      {vue === "BANQUES" && fonctions.banquesCarte && <BanquesCarte />}
       {vue === "INTERRUPTEURS" && developpeur && <Interrupteurs />}
       {vue === "LIVRAISONS" && itemsLivraisons.length > 0 && (
         <SousOnglets items={itemsLivraisons}>

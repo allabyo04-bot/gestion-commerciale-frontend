@@ -51,6 +51,12 @@ export async function recupererFichier(path) {
 }
 
 export const api = {
+  banquesCarte: {
+    lister: () => request("/api/banques-carte"),
+    listerToutes: () => request("/api/banques-carte?toutes=1"),
+    ajouter: (nom) => request("/api/banques-carte", { method: "POST", body: { nom } }),
+    changerEtat: (id, actif) => request(`/api/banques-carte/${id}`, { method: "PUT", body: { actif } }),
+  },
   obligations: {
     types: () => request("/api/obligations/types"),
     creerType: (nom) => request("/api/obligations/types", { method: "POST", body: { nom } }),
@@ -604,6 +610,10 @@ etats: {
     parDate: (params = {}) => {
       const qs = new URLSearchParams(params).toString();
       return request(`/api/etats/par-date${qs ? `?${qs}` : ""}`);
+    },
+    paiementsCarte: (params = {}) => {
+      const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+      return request(`/api/etats/paiements-carte${qs ? `?${qs}` : ""}`);
     },
     parModePaiement: (params = {}) => {
       const qs = new URLSearchParams(params).toString();

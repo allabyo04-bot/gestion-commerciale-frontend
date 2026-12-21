@@ -12,6 +12,7 @@ import { SuiviRecusWhatsapp } from "./SuiviRecusWhatsappView.jsx";
 import { FichesIncompletes, EtatBonus, NouvellesClientes, NumerosSuspects } from "./EtatsClientesViews.jsx";
 import { PointuresParMarque, PairesParCollection, MeilleursMois, HabitudesClientes } from "./AnalysesViews.jsx";
 import CampagnesView from "./CampagnesView.jsx";
+import { useBanques } from "../components/ChoixBanque.jsx";
 import ContactsPotentielsView from "./ContactsPotentielsView.jsx";
 import MessagesWhatsappView from "./MessagesWhatsappView.jsx";
 import PilotageView from "./PilotageView.jsx";
@@ -65,6 +66,31 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
   const [sousOnglet, setSousOnglet] = useState("date");
 
   const [modeOuvert, setModeOuvert] = useState(null);
+  // Interrupteur « banquesCarte » : les paiements par carte sont présentés banque par banque.
+  const banques = useBanques(!!fonctions.banquesCarte);
+  const [banqueRapprochement, setBanqueRapprochement] = useState("");
+  const [exportCarteEnCours, setExportCarteEnCours] = useState(false);
+  const libModeBanque = (r) => (MODES_PAIEMENT.find((m) => m.id === r.mode)?.label || r.mode) + (r.mode === "carte" && fonctions.banquesCarte ? ` · ${r.banque || "banque non précisée"}` : "");
+  const cleLigneMode = (r) => `${r.mode}|${r.banque || ""}`;
+  const exporterPaiementsCarte = async () => {
+    setExportCarteEnCours(true); setErreur("");
+    try {
+      const params = { dateDebut, dateFin, banque: banqueRapprochement || undefined };
+      if (estAdmin && boutique) params.boutique = boutique;
+      const res = await api.etats.paiementsCarte(params);
+      const lignes = [["Date", "Heure", "Boutique", "Banque", "Type", "Référence", "Cliente", "Montant"]];
+      res.lignes.forEach((l) => { const d = new Date(l.date); lignes.push([d.toLocaleDateString("fr-FR"), d.toLocaleTimeString("fr-FR"), l.boutique, l.banque || "Non précisée", l.type, l.reference, l.clientNom, l.montant]); });
+      lignes.push([]);
+      res.parBanque.forEach((b) => lignes.push(["", "", "", b.banque, "Total", "", "", b.montant]));
+      lignes.push(["", "", "", "Toutes banques", "Total", "", "", res.total]);
+      const csv = lignes.map((ligne) => ligne.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `paiements-carte_${dateDebut}_${dateFin}.csv`; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { setErreur(e.message || "Export impossible."); } finally { setExportCarteEnCours(false); }
+  };
   // Arrivée depuis un lien de l'accueil (ex. "Voir le détail" des paires par marque)
   useEffect(() => {
     if (sousOngletInitial) { setSousOnglet(sousOngletInitial); onSousOngletInitialConsomme?.(); }
@@ -180,7 +206,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
     } else if (sousOnglet === "mode" && donnees?.recap) {
       lignes.push(["Mode de paiement", "Nombre", "Montant"]);
       donnees.recap.forEach((r) => {
-        lignes.push([MODES_PAIEMENT.find((m) => m.id === r.mode)?.label || r.mode, r.nombre, r.montant]);
+        lignes.push([libModeBanque(r), r.nombre, r.montant]);
       });
       lignes.push(["", "Total", donnees.total]);
       nomFichier = `etat-par-mode-paiement_${dateDebut}_${dateFin}`;
@@ -481,7 +507,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
             <tbody>
               {fermeture.parMode.map((m) => (
                 <tr key={m.mode} style={{ borderTop: `1px solid ${COULEUR.bordure}` }}>
-                  <td className="py-1">{m.mode}{m.dontReglements > 0 && <span className="block text-xs" style={{ color: COULEUR.accent }}>dont {formatFCFA(m.dontReglements)} de règlements de crédit · ventes du jour : {formatFCFA(m.montant - m.dontReglements)}</span>}</td>
+                  <td className="py-1">{m.mode}{m.banque ? ` · ${m.banque}` : ""}{m.dontReglements > 0 && <span className="block text-xs" style={{ color: COULEUR.accent }}>dont {formatFCFA(m.dontReglements)} de règlements de crédit · ventes du jour : {formatFCFA(m.montant - m.dontReglements)}</span>}</td>
                   <td className="text-right py-1">{formatFCFA(m.montant)}</td>
                 </tr>
               ))}
@@ -662,19 +688,19 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
               </thead>
               <tbody>
                 {donnees.recap.map((r) => (
-                  <Fragment key={r.mode}>
-                    <tr onClick={() => setModeOuvert(modeOuvert === r.mode ? null : r.mode)} style={{ borderTop: `1px solid ${COULEUR.bordure}`, cursor: "pointer" }}>
+                  <Fragment key={cleLigneMode(r)}>
+                    <tr onClick={() => setModeOuvert(modeOuvert === cleLigneMode(r) ? null : cleLigneMode(r))} style={{ borderTop: `1px solid ${COULEUR.bordure}`, cursor: "pointer" }}>
                       <td className="px-4 py-2">
                         <span className="inline-flex items-center gap-1.5">
-                          <ChevronDown size={14} style={{ transform: modeOuvert === r.mode ? "none" : "rotate(-90deg)", color: COULEUR.texteDoux }} />
-                          {MODES_PAIEMENT.find((m) => m.id === r.mode)?.label || r.mode}
+                          <ChevronDown size={14} style={{ transform: modeOuvert === cleLigneMode(r) ? "none" : "rotate(-90deg)", color: COULEUR.texteDoux }} />
+                          {libModeBanque(r)}
                         </span>
                         {r.dontReglements > 0 && <span className="block text-xs pl-5" style={{ color: COULEUR.accent }}>dont {formatFCFA(r.dontReglements)} de règlements de crédit · ventes du jour : {formatFCFA(r.montant - r.dontReglements)}</span>}
                       </td>
                       <td className="text-right px-4 py-2">{r.nombre}</td>
                       <td className="text-right px-4 py-2 whitespace-nowrap">{formatFCFA(r.montant)}</td>
                     </tr>
-                    {modeOuvert === r.mode && (r.detail || []).map((d, i) => (
+                    {modeOuvert === cleLigneMode(r) && (r.detail || []).map((d, i) => (
                       <tr key={i} style={{ background: COULEUR.fond, color: COULEUR.texteDoux }}>
                         <td className="px-4 py-1.5 pl-10 text-xs">{d.reglement ? <strong style={{ color: COULEUR.accent }}>Règlement de crédit · </strong> : null}{d.venteNumero} · {d.clientNom}{d.reglement && d.venteDate ? ` (vente du ${new Date(d.venteDate).toLocaleDateString("fr-FR")})` : ""}</td>
                         <td className="text-right px-4 py-1.5 text-xs">{d.heure ? new Date(d.heure).toLocaleString("fr-FR") : ""}</td>
@@ -692,6 +718,20 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
               </tfoot>
             </table>
           </div>
+          {fonctions.banquesCarte && (
+            <div className="rounded-2xl p-4 mt-4" style={{ background: COULEUR.carte, border: `1px solid ${COULEUR.bordure}` }}>
+              <p className="text-sm font-medium mb-1">Rapprochement bancaire</p>
+              <p className="text-xs mb-3" style={{ color: COULEUR.texteDoux }}>Liste de tous les paiements par carte de la période (ventes, règlements de crédit, avances, échanges, cartes cadeaux), banque par banque, à comparer avec les relevés. Fichier Excel.</p>
+              <div className="flex gap-2 flex-wrap items-center">
+                <select value={banqueRapprochement} onChange={(e) => setBanqueRapprochement(e.target.value)} className="text-sm px-3 py-2 rounded-lg" style={{ border: `1px solid ${COULEUR.bordure}`, background: "#fff" }}>
+                  <option value="">Toutes les banques</option>
+                  {banques.map((b) => <option key={b.id} value={b.nom}>{b.nom}</option>)}
+                  <option value="__aucune">Banque non précisée</option>
+                </select>
+                <button onClick={exporterPaiementsCarte} disabled={exportCarteEnCours} className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg" style={{ background: COULEUR.accent, color: "#FBF3EC", opacity: exportCarteEnCours ? 0.6 : 1 }}><Download size={14} /> {exportCarteEnCours ? "Préparation…" : "Exporter les paiements par carte (Excel)"}</button>
+              </div>
+            </div>
+          )}
         </>
       )}
 

@@ -281,9 +281,9 @@ function AccueilJour({ onNaviguerVentes, onNaviguerFidelite, onNaviguerEtats } =
             {modesJour.recap.length === 0 && <p className="text-sm" style={{ color: COULEUR.texteDoux }}>Aucun encaissement aujourd'hui.</p>}
             {modesJour.recap.map((r) => {
               const estCarteOuAvoir = r.mode === "bon_achat" || r.mode === "avoir";
-              const libelle = MODES_PAIEMENT.find((m) => m.id === r.mode)?.label || r.mode;
+              const libelle = (MODES_PAIEMENT.find((m) => m.id === r.mode)?.label || r.mode) + (r.mode === "carte" && r.banque ? ` · ${r.banque}` : "");
               return (
-                <button key={r.mode} onClick={() => setDetailOuvert({ titre: libelle, lignes: r.detail })} className="rounded-xl px-3 py-2 text-left" style={{ background: estCarteOuAvoir ? "#FBEAE7" : "#F1E9DC", cursor: "pointer" }}>
+                <button key={`${r.mode}|${r.banque || ""}`} onClick={() => setDetailOuvert({ titre: libelle, lignes: r.detail })} className="rounded-xl px-3 py-2 text-left" style={{ background: estCarteOuAvoir ? "#FBEAE7" : "#F1E9DC", cursor: "pointer" }}>
                   <p className="text-xs" style={{ color: estCarteOuAvoir ? "#B04A3B" : COULEUR.texteDoux }}>
                     {libelle}
                     {estCarteOuAvoir ? " (déjà encaissé avant)" : ""}
