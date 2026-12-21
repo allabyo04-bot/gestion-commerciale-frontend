@@ -11,6 +11,8 @@ const heure = (d) => new Date(d).toLocaleString("fr-FR", { day: "2-digit", month
 export default function ReponsesClientesView() {
   const [jours, setJours] = useState(7);
   const [seulementATraiter, setSeulementATraiter] = useState(true);
+  const [groupe, setGroupe] = useState("connues"); // clientes reconnues, ou numéros inconnus (prospects, publicités)
+  const [depliees, setDepliees] = useState({});
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
   const [occupe, setOccupe] = useState(null);
@@ -26,7 +28,11 @@ export default function ReponsesClientesView() {
   };
 
   if (!d) return <div><ErrorBanner error={error} onClose={() => setError("")} /><p className="text-sm" style={{ color: "#6B5D52" }}>Chargement…</p></div>;
-  const affiches = seulementATraiter ? d.contacts.filter((c) => !c.traitee) : d.contacts;
+  const duGroupe = d.contacts.filter((c) => (groupe === "connues" ? c.connue : !c.connue));
+  const aTraiterGroupe = groupe === "connues" ? d.aTraiterConnues : d.aTraiterInconnus;
+  const totalGroupe = groupe === "connues" ? d.totalConnues : d.totalInconnus;
+  const affiches = seulementATraiter ? duGroupe.filter((c) => !c.traitee) : duGroupe;
+  const LIMITE = 220;
   const pastille = (actif) => actif ? { background: "#2B2320", color: "#FBF3EC" } : { border: "1px solid #DDD3C4", color: "#6B5D52" };
 
   return (
@@ -38,17 +44,22 @@ export default function ReponsesClientesView() {
         <div className="flex flex-wrap gap-2 items-center">
           {PERIODES.map(([n, l]) => <button key={n} onClick={() => setJours(n)} className="text-sm px-3 py-1.5 rounded-full" style={pastille(jours === n)}>{l}</button>)}
           <span className="mx-1" style={{ color: "#DDD3C4" }}>|</span>
-          <button onClick={() => setSeulementATraiter(true)} className="text-sm px-3 py-1.5 rounded-full" style={pastille(seulementATraiter)}>À traiter ({d.aTraiter})</button>
-          <button onClick={() => setSeulementATraiter(false)} className="text-sm px-3 py-1.5 rounded-full" style={pastille(!seulementATraiter)}>Toutes ({d.total})</button>
-          {d.aTraiter > 0 && (
-            <button disabled={occupe === "tout"} onClick={() => { if (window.confirm(`Marquer les ${d.aTraiter} réponse(s) comme traitées ?`)) agir("tout", () => api.reponsesClientes.toutTraiter(jours)); }} className="text-sm px-3 py-1.5 rounded-full ml-auto" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Tout marquer comme traité</button>
+          <button onClick={() => setSeulementATraiter(true)} className="text-sm px-3 py-1.5 rounded-full" style={pastille(seulementATraiter)}>À traiter ({aTraiterGroupe})</button>
+          <button onClick={() => setSeulementATraiter(false)} className="text-sm px-3 py-1.5 rounded-full" style={pastille(!seulementATraiter)}>Toutes ({totalGroupe})</button>
+          {aTraiterGroupe > 0 && (
+            <button disabled={occupe === "tout"} onClick={() => { if (window.confirm(`Marquer les ${aTraiterGroupe} réponse(s) comme traitées ?`)) agir("tout", () => api.reponsesClientes.toutTraiter(jours, groupe)); }} className="text-sm px-3 py-1.5 rounded-full ml-auto" style={{ border: "1px solid #DDD3C4", color: "#6B5D52" }}>Tout marquer comme traité</button>
           )}
         </div>
       </div>
+      <div className="flex gap-2 mb-4">
+        <button onClick={() => setGroupe("connues")} className="text-sm px-4 py-2 rounded-xl font-medium" style={groupe === "connues" ? { background: "#8C3B2E", color: "#FBF3EC" } : { border: "1px solid #DDD3C4", color: "#6B5D52", background: "#fff" }}>Clientes ({d.aTraiterConnues} à traiter)</button>
+        <button onClick={() => setGroupe("inconnus")} className="text-sm px-4 py-2 rounded-xl font-medium" style={groupe === "inconnus" ? { background: "#8C3B2E", color: "#FBF3EC" } : { border: "1px solid #DDD3C4", color: "#6B5D52", background: "#fff" }}>Numéros inconnus ({d.aTraiterInconnus} à traiter)</button>
+      </div>
+      {groupe === "inconnus" && <p className="text-xs mb-3" style={{ color: "#6B5D52" }}>Numéros qui ne sont dans aucune fiche cliente : parfois des futures clientes qui demandent un prix, souvent des publicités. À lire de temps en temps.</p>}
 
       {affiches.length === 0 && (
         <div className="rounded-xl p-6 text-center" style={carte}>
-          <p className="text-sm" style={{ color: "#3F6B4A" }}>{d.total === 0 ? "Aucune réponse reçue sur cette période." : "Toutes les réponses sont traitées ✓"}</p>
+          <p className="text-sm" style={{ color: "#3F6B4A" }}>{totalGroupe === 0 ? "Aucune réponse reçue sur cette période." : "Toutes les réponses sont traitées ✓"}</p>
         </div>
       )}
 
@@ -70,7 +81,7 @@ export default function ReponsesClientesView() {
             </div>
             <div className="mt-2 space-y-1">
               {c.messages.map((m, i) => (
-                <p key={i} className="text-sm"><span className="text-xs mr-2" style={{ color: "#6B5D52" }}>{heure(m.date)}</span>« {m.texte} »</p>
+                <p key={i} className="text-sm"><span className="text-xs mr-2" style={{ color: "#6B5D52" }}>{heure(m.date)}</span>« {m.texte.length > LIMITE && !depliees[`${c.fin8}-${i}`] ? `${m.texte.slice(0, LIMITE)}…` : m.texte} »{m.texte.length > LIMITE && <button onClick={() => setDepliees({ ...depliees, [`${c.fin8}-${i}`]: !depliees[`${c.fin8}-${i}`] })} className="ml-2 text-xs underline" style={{ color: "#8C3B2E" }}>{depliees[`${c.fin8}-${i}`] ? "Réduire" : "Voir tout"}</button>}</p>
               ))}
             </div>
             {c.traitee && <p className="text-xs mt-2" style={{ color: "#6B5D52" }}>Traité par {c.traiteePar} le {heure(c.traiteeLe)}</p>}

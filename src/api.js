@@ -259,7 +259,7 @@ export const api = {
     compteur: () => request("/api/reponses-clientes/compteur"),
     traiter: (telephone) => request("/api/reponses-clientes/traiter", { method: "POST", body: { telephone } }),
     rouvrir: (telephone) => request("/api/reponses-clientes/rouvrir", { method: "POST", body: { telephone } }),
-    toutTraiter: (jours) => request("/api/reponses-clientes/tout-traiter", { method: "POST", body: { jours } }),
+    toutTraiter: (jours, groupe) => request("/api/reponses-clientes/tout-traiter", { method: "POST", body: { jours, groupe } }),
   },
   recapReponses: {
     apercu: () => request("/api/recap-reponses/apercu"),
