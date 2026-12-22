@@ -5,6 +5,8 @@ export const jourLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).p
 export const PERIODES = [
   ["Aujourd'hui", () => { const n = new Date(); return [jourLocal(n), jourLocal(n)]; }],
   ["Hier", () => { const h = new Date(Date.now() - 86400000); return [jourLocal(h), jourLocal(h)]; }],
+  ["Semaine en cours", () => { const n = new Date(); const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7)); return [jourLocal(d), jourLocal(n)]; }],
+  ["Semaine précédente", () => { const n = new Date(); const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7) - 7); return [jourLocal(d), jourLocal(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 6))]; }],
   ["7 derniers jours", () => [jourLocal(new Date(Date.now() - 6 * 86400000)), jourLocal(new Date())]],
   ["30 derniers jours", () => [jourLocal(new Date(Date.now() - 29 * 86400000)), jourLocal(new Date())]],
   ["Mois en cours", () => { const n = new Date(); return [jourLocal(new Date(n.getFullYear(), n.getMonth(), 1)), jourLocal(n)]; }],
