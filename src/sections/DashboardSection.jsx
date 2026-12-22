@@ -58,7 +58,7 @@ function AlerteReponses({ onVoir }) {
         <span className="block text-sm font-semibold" style={{ color: c.stops ? "#8C3B2E" : "#7A4A12" }}>
           {c.aTraiter} cliente{c.aTraiter > 1 ? "s ont" : " a"} répondu sur WhatsApp
         </span>
-        <span className="block text-xs" style={{ color: "#6B5D52" }}>{c.stops ? `Dont ${c.stops} demande${c.stops > 1 ? "s" : ""} d'arrêt (STOP). ` : ""}À traiter : touchez pour lire les réponses.{c.inconnus ? ` (+ ${c.inconnus} de numéros inconnus)` : ""}</span>
+        <span className="block text-xs" style={{ color: "#6B5D52" }}>{c.relances ? `Dont ${c.relances} après une relance automatique. ` : ""}{c.stops ? `Dont ${c.stops} demande${c.stops > 1 ? "s" : ""} d'arrêt (STOP). ` : ""}À traiter : touchez pour lire les réponses.{c.inconnus ? ` (+ ${c.inconnus} de numéros inconnus)` : ""}</span>
       </span>
       <span className="text-sm font-medium whitespace-nowrap" style={{ color: "#8C3B2E" }}>Voir →</span>
     </button>
