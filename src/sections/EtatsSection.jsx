@@ -510,7 +510,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
             <tbody>
               {fermeture.parMode.map((m) => (
                 <tr key={m.mode} style={{ borderTop: `1px solid ${COULEUR.bordure}` }}>
-                  <td className="py-1">{m.mode}{m.banque ? ` · ${m.banque}` : ""}{m.dontReglements > 0 && <span className="block text-xs" style={{ color: COULEUR.accent }}>dont {formatFCFA(m.dontReglements)} de règlements de crédit · ventes du jour : {formatFCFA(m.montant - m.dontReglements)}</span>}</td>
+                  <td className="py-1">{libModeBanque(m)}{m.dontReglements > 0 && <span className="block text-xs" style={{ color: COULEUR.accent }}>dont {formatFCFA(m.dontReglements)} de règlements de crédit · ventes du jour : {formatFCFA(m.montant - m.dontReglements)}</span>}</td>
                   <td className="text-right py-1">{formatFCFA(m.montant)}</td>
                 </tr>
               ))}
