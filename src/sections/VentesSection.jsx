@@ -2160,6 +2160,15 @@ function CreditSection({ estAdmin, onDone }) {
           </button>
         ))}
       </div>
+      {!chargement && (
+        <div className="rounded-2xl p-4 mb-4" style={{ background: "#FBEAE7", border: "1px solid #E8C2BA" }}>
+          <p className="text-xs mb-1" style={{ color: "#8C3B2E" }}>Total des crédits à encaisser{boutiqueFiltre ? ` · ${boutiqueFiltre}` : ""}{rechercheCredit ? " · selon la recherche" : ""}</p>
+          <p className="font-display text-2xl font-semibold" style={{ color: "#8C3B2E" }}>{fmt(nonSoldees.reduce((t, v) => t + v.resteAPayer, 0))} F</p>
+          <p className="text-xs mt-1" style={{ color: "#6B5D52" }}>
+            {clientesNonSoldees.length} cliente(s) · {nonSoldees.length} achat(s) non soldé(s) · vendu à crédit {fmt(nonSoldees.reduce((t, v) => t + v.total, 0))} F · déjà versé {fmt(nonSoldees.reduce((t, v) => t + v.totalPaye, 0))} F
+          </p>
+        </div>
+      )}
       {!chargement && <p className="font-display font-semibold mb-3">Non soldees ({vue === "cliente" ? `${clientesNonSoldees.length} cliente(s) · ${nonSoldees.length} achat(s)` : nonSoldees.length})</p>}
 
       {vue === "cliente" && (
