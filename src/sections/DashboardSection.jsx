@@ -311,9 +311,18 @@ function AccueilJour({ onNaviguerVentes, onNaviguerFidelite, onNaviguerEtats } =
           <p className="text-xs mb-3" style={{ color: COULEUR.texteDoux }}>Le chiffre d'affaires ci-dessus, c'est la valeur des articles vendus aujourd'hui, sans les paiements par carte cadeau (déjà encaissés à la vente de la carte). Ici, c'est comment ça a été payé — utile pour vérifier ce qui doit vraiment être en espèces dans le tiroir.</p>
           <div className="flex flex-wrap gap-4">
             {modesJour.recap.length === 0 && <p className="text-sm" style={{ color: COULEUR.texteDoux }}>Aucun encaissement aujourd'hui.</p>}
-            {modesJour.recap.map((r) => {
+            {(() => {
+              // Les paiements par carte (un terminal par banque) sont réunis en une seule tuile avec le cumul ; le détail par terminal est écrit dessous.
+              const cartes = modesJour.recap.filter((r) => r.mode === "carte");
+              const regrouper = cartes.length > 1 || cartes.some((r) => r.banque);
+              if (!regrouper) return modesJour.recap;
+              const groupe = { mode: "carte", groupe: true, montant: cartes.reduce((t, c) => t + c.montant, 0), detail: cartes.flatMap((c) => c.detail || []), terminaux: cartes.map((c) => ({ nom: c.banque ? `Terminal ${c.banque}` : "Banque non précisée", montant: c.montant })) };
+              const sortie = []; let fait = false;
+              for (const r of modesJour.recap) { if (r.mode !== "carte") sortie.push(r); else if (!fait) { fait = true; sortie.push(groupe); } }
+              return sortie;
+            })().map((r) => {
               const estCarteOuAvoir = r.mode === "bon_achat" || r.mode === "avoir";
-              const libelle = (MODES_PAIEMENT.find((m) => m.id === r.mode)?.label || r.mode) + (r.mode === "carte" && r.banque ? ` · ${r.banque}` : "");
+              const libelle = r.groupe ? "Cartes bancaires" : (MODES_PAIEMENT.find((m) => m.id === r.mode)?.label || r.mode) + (r.groupe ? "" : r.mode === "carte" && r.banque ? ` · ${r.banque}` : "");
               return (
                 <button key={`${r.mode}|${r.banque || ""}`} onClick={() => setDetailOuvert({ titre: libelle, lignes: r.detail })} className="rounded-xl px-3 py-2 text-left" style={{ background: estCarteOuAvoir ? "#FBEAE7" : "#F1E9DC", cursor: "pointer" }}>
                   <p className="text-xs" style={{ color: estCarteOuAvoir ? "#B04A3B" : COULEUR.texteDoux }}>
@@ -321,6 +330,7 @@ function AccueilJour({ onNaviguerVentes, onNaviguerFidelite, onNaviguerEtats } =
                     {estCarteOuAvoir ? " (déjà encaissé avant)" : ""}
                   </p>
                   <p className="font-display text-base font-semibold" style={{ color: estCarteOuAvoir ? "#B04A3B" : COULEUR.texte }}>{fmt(r.montant)} F</p>
+                  {r.groupe && r.terminaux.map((t) => <p key={t.nom} className="text-xs" style={{ color: COULEUR.texteDoux }}>{t.nom} : {fmt(t.montant)} F</p>)}
                 </button>
               );
             })}
