@@ -397,11 +397,11 @@ export default function VentesSection({ subTabInitial, onSubTabInitialConsomme }
           </div>
         </div>
       ) : (
-      <div className="flex gap-6 items-start">
-        <div className="flex flex-col gap-2 no-print shrink-0" style={{ width: "200px" }}>
+      <div className="flex flex-col md:flex-row gap-3 md:gap-6 items-stretch md:items-start">
+        <div className="flex flex-row md:flex-col gap-2 no-print shrink-0 overflow-x-auto md:overflow-visible md:w-52 pb-1 md:pb-0">
           {[["nouvelle", "Nouvelle vente"], ["attente", `En attente (${attentes.length})`], ["credit", `Ventes a credit (${ventesCredit.length})`], ["creances", "Créances historiques"], ["historique", "Historique"], ["retours", "Retours / Echanges"], ["cartes", "Cartes cadeaux"], ["avoirs", "Avoirs"],
             ...(estAdmin ? [["remises-admin", `Demandes de remise${nbRemisesEnAttente > 0 ? ` (${nbRemisesEnAttente})` : ""}`]] : [])].map(([id, label]) => (
-            <button key={id} onClick={() => setSubTab(id)} className="px-4 py-2 rounded-lg text-sm font-medium text-left" style={subTab === id ? { background: "#8C3B2E", color: "#FBF3EC" } : { background: "transparent", color: "#6B5D52", border: "1px solid #DDD3C4" }}>{label}</button>
+            <button key={id} onClick={() => setSubTab(id)} className="px-4 py-2 rounded-lg text-sm font-medium text-left whitespace-nowrap shrink-0" style={subTab === id ? { background: "#8C3B2E", color: "#FBF3EC" } : { background: "transparent", color: "#6B5D52", border: "1px solid #DDD3C4" }}>{label}</button>
           ))}
         </div>
 
