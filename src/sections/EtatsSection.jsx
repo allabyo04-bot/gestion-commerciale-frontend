@@ -67,11 +67,12 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
   const [sousOnglet, setSousOnglet] = useState("date");
 
   const [modeOuvert, setModeOuvert] = useState(null);
+  const [cartesOuvertes, setCartesOuvertes] = useState(false); // ligne « Cartes bancaires » dépliée
   // Interrupteur « banquesCarte » : les paiements par carte sont présentés banque par banque.
   const banques = useBanques(!!fonctions.banquesCarte);
   const [banqueRapprochement, setBanqueRapprochement] = useState("");
   const [exportCarteEnCours, setExportCarteEnCours] = useState(false);
-  const libModeBanque = (r) => (MODES_PAIEMENT.find((m) => m.id === r.mode)?.label || r.mode) + (r.mode === "carte" && fonctions.banquesCarte ? ` · ${r.banque || "banque non précisée"}` : "");
+  const libModeBanque = (r) => (MODES_PAIEMENT.find((m) => m.id === r.mode)?.label || r.mode) + (r.mode === "carte" && fonctions.banquesCarte ? ` · ${r.banque ? `terminal ${r.banque}` : "banque non précisée"}` : "");
   const cleLigneMode = (r) => `${r.mode}|${r.banque || ""}`;
   const exporterPaiementsCarte = async () => {
     setExportCarteEnCours(true); setErreur("");
@@ -620,28 +621,59 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
                 </tr>
               </thead>
               <tbody>
-                {donnees.recap.map((r) => (
-                  <Fragment key={cleLigneMode(r)}>
-                    <tr onClick={() => setModeOuvert(modeOuvert === cleLigneMode(r) ? null : cleLigneMode(r))} style={{ borderTop: `1px solid ${COULEUR.bordure}`, cursor: "pointer" }}>
-                      <td className="px-4 py-2">
-                        <span className="inline-flex items-center gap-1.5">
-                          <ChevronDown size={14} style={{ transform: modeOuvert === cleLigneMode(r) ? "none" : "rotate(-90deg)", color: COULEUR.texteDoux }} />
-                          {libModeBanque(r)}
-                        </span>
-                        {r.dontReglements > 0 && <span className="block text-xs pl-5" style={{ color: COULEUR.accent }}>dont {formatFCFA(r.dontReglements)} de règlements de crédit · ventes du jour : {formatFCFA(r.montant - r.dontReglements)}</span>}
-                      </td>
-                      <td className="text-right px-4 py-2">{r.nombre}</td>
-                      <td className="text-right px-4 py-2 whitespace-nowrap">{formatFCFA(r.montant)}</td>
-                    </tr>
-                    {modeOuvert === cleLigneMode(r) && (r.detail || []).map((d, i) => (
-                      <tr key={i} style={{ background: COULEUR.fond, color: COULEUR.texteDoux }}>
-                        <td className="px-4 py-1.5 pl-10 text-xs">{d.reglement ? <strong style={{ color: COULEUR.accent }}>Règlement de crédit · </strong> : null}{d.venteNumero} · {d.clientNom}{d.reglement && d.venteDate ? ` (vente du ${new Date(d.venteDate).toLocaleDateString("fr-FR")})` : ""}</td>
-                        <td className="text-right px-4 py-1.5 text-xs">{d.heure ? new Date(d.heure).toLocaleString("fr-FR") : ""}</td>
-                        <td className="text-right px-4 py-1.5 text-xs whitespace-nowrap">{formatFCFA(d.montant)}</td>
+                {(() => {
+                  const regrouper = !!fonctions.banquesCarte && donnees.recap.some((r) => r.mode === "carte");
+                  const cartes = donnees.recap.filter((r) => r.mode === "carte");
+                  const ligne = (r, sous) => (
+                    <Fragment key={cleLigneMode(r)}>
+                      <tr onClick={() => setModeOuvert(modeOuvert === cleLigneMode(r) ? null : cleLigneMode(r))} style={{ borderTop: `1px solid ${COULEUR.bordure}`, cursor: "pointer", background: sous ? COULEUR.fond : undefined }}>
+                        <td className="px-4 py-2" style={sous ? { paddingLeft: "2.5rem" } : undefined}>
+                          <span className="inline-flex items-center gap-1.5">
+                            <ChevronDown size={14} style={{ transform: modeOuvert === cleLigneMode(r) ? "none" : "rotate(-90deg)", color: COULEUR.texteDoux }} />
+                            {sous ? (r.banque ? `Terminal ${r.banque}` : "Banque non précisée") : libModeBanque(r)}
+                          </span>
+                          {r.dontReglements > 0 && <span className="block text-xs pl-5" style={{ color: COULEUR.accent }}>dont {formatFCFA(r.dontReglements)} de règlements de crédit · ventes du jour : {formatFCFA(r.montant - r.dontReglements)}</span>}
+                        </td>
+                        <td className="text-right px-4 py-2">{r.nombre}</td>
+                        <td className="text-right px-4 py-2 whitespace-nowrap">{formatFCFA(r.montant)}</td>
                       </tr>
-                    ))}
-                  </Fragment>
-                ))}
+                      {modeOuvert === cleLigneMode(r) && (r.detail || []).map((d, i) => (
+                        <tr key={i} style={{ background: COULEUR.fond, color: COULEUR.texteDoux }}>
+                          <td className="px-4 py-1.5 pl-10 text-xs">{d.reglement ? <strong style={{ color: COULEUR.accent }}>Règlement de crédit · </strong> : null}{d.venteNumero} · {d.clientNom}{d.reglement && d.venteDate ? ` (vente du ${new Date(d.venteDate).toLocaleDateString("fr-FR")})` : ""}</td>
+                          <td className="text-right px-4 py-1.5 text-xs">{d.heure ? new Date(d.heure).toLocaleString("fr-FR") : ""}</td>
+                          <td className="text-right px-4 py-1.5 text-xs whitespace-nowrap">{formatFCFA(d.montant)}</td>
+                        </tr>
+                      ))}
+                    </Fragment>
+                  );
+                  const lignes = [];
+                  let groupeFait = false;
+                  for (const r of donnees.recap) {
+                    if (!(regrouper && r.mode === "carte")) { lignes.push(ligne(r, false)); continue; }
+                    if (groupeFait) continue;
+                    groupeFait = true;
+                    const nombre = cartes.reduce((t, c) => t + c.nombre, 0);
+                    const montant = cartes.reduce((t, c) => t + c.montant, 0);
+                    const reglements = cartes.reduce((t, c) => t + (c.dontReglements || 0), 0);
+                    lignes.push(
+                      <Fragment key="cartes-groupe">
+                        <tr onClick={() => setCartesOuvertes((o) => !o)} style={{ borderTop: `1px solid ${COULEUR.bordure}`, cursor: "pointer" }}>
+                          <td className="px-4 py-2">
+                            <span className="inline-flex items-center gap-1.5">
+                              <ChevronDown size={14} style={{ transform: cartesOuvertes ? "none" : "rotate(-90deg)", color: COULEUR.texteDoux }} />
+                              <strong>Cartes bancaires</strong>
+                            </span>
+                            {reglements > 0 && <span className="block text-xs pl-5" style={{ color: COULEUR.accent }}>dont {formatFCFA(reglements)} de règlements de crédit · ventes du jour : {formatFCFA(montant - reglements)}</span>}
+                          </td>
+                          <td className="text-right px-4 py-2"><strong>{nombre}</strong></td>
+                          <td className="text-right px-4 py-2 whitespace-nowrap"><strong>{formatFCFA(montant)}</strong></td>
+                        </tr>
+                        {cartesOuvertes && cartes.map((c) => ligne(c, true))}
+                      </Fragment>
+                    );
+                  }
+                  return lignes;
+                })()}
               </tbody>
               <tfoot>
                 <tr style={{ borderTop: `2px solid ${COULEUR.texte}`, fontWeight: 600 }}>
