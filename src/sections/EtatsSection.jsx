@@ -394,7 +394,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
       {erreur && <p className="text-sm mb-4" style={{ color: COULEUR.accent }}>{erreur}</p>}
 
       {fermeture && (
-        <div className="mb-6 p-5 rounded-2xl print-area" id="fermeture-caisse-print" style={{ background: "#FFFDF9", border: `1px solid ${COULEUR.accent}` }}>
+        <div className="mb-6 p-3 sm:p-5 rounded-2xl print-area" id="fermeture-caisse-print" style={{ background: "#FFFDF9", border: `1px solid ${COULEUR.accent}` }}>
           <div className="flex items-center justify-between mb-3 no-print">
             <h3 className="font-display text-lg font-semibold">Fermeture de caisse — {fermeture.date} ({fermeture.boutique})</h3>
             <div className="flex gap-3 items-center">
@@ -419,7 +419,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
               <p className="text-sm font-semibold mb-1" style={{ color: "#8C3B2E" }}>
                 ⚠ Remises en attente de validation : {formatFCFA(fermeture.totalRemisesEnAttente)} — à traiter pour régulariser le CA
               </p>
-              <table className="w-full text-xs mt-2">
+              <div className="overflow-x-auto"><table className="w-full text-xs mt-2">
                 <thead><tr style={{ color: "#8C3B2E" }}><th className="text-left py-1">Demande</th><th className="text-left py-1">Vente</th><th className="text-left py-1">Demandée par</th><th className="text-right py-1">Montant</th></tr></thead>
                 <tbody>
                   {fermeture.remisesEnAttente.map((r) => (
@@ -431,12 +431,12 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           )}
 
           <p className="text-xs font-semibold mb-1" style={{ color: COULEUR.texteDoux }}>Répartition par mode de paiement</p>
-          <table className="w-full text-sm mb-4">
+          <div className="overflow-x-auto"><table className="w-full text-sm mb-4">
             <thead><tr style={{ color: COULEUR.texteDoux }}><th className="text-left py-1">Mode</th><th className="text-right py-1">Montant</th></tr></thead>
             <tbody>
               {fermeture.parMode.map((m) => (
@@ -446,12 +446,12 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
 
           {fermeture.reglementsDetail.length > 0 && (
             <>
               <p className="text-xs font-semibold mb-1" style={{ color: COULEUR.texteDoux }}>Détail des règlements de crédit reçus</p>
-              <table className="w-full text-sm mb-4">
+              <div className="overflow-x-auto"><table className="w-full text-sm mb-4">
                 <thead><tr style={{ color: COULEUR.texteDoux }}><th className="text-left py-1">Vente</th><th className="text-left py-1">Client</th><th className="text-left py-1">Mode</th><th className="text-right py-1">Montant</th></tr></thead>
                 <tbody>
                   {fermeture.reglementsDetail.map((r, i) => (
@@ -463,14 +463,14 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </>
           )}
 
           {fermeture.cartesCadeauxVenduesDetail?.length > 0 && (
             <>
               <p className="text-xs font-semibold mb-1" style={{ color: COULEUR.texteDoux }}>Détail des cartes cadeaux vendues</p>
-              <table className="w-full text-sm mb-4">
+              <div className="overflow-x-auto"><table className="w-full text-sm mb-4">
                 <thead><tr style={{ color: COULEUR.texteDoux }}><th className="text-left py-1">Numéro</th><th className="text-left py-1">Mode</th><th className="text-right py-1">Montant</th></tr></thead>
                 <tbody>
                   {fermeture.cartesCadeauxVenduesDetail.map((c, i) => (
@@ -481,14 +481,14 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </>
           )}
 
           {fermeture.reglementsCreancesDetail?.length > 0 && (
             <>
               <p className="text-xs font-semibold mb-1" style={{ color: COULEUR.texteDoux }}>Détail des règlements de créances historiques</p>
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead><tr style={{ color: COULEUR.texteDoux }}><th className="text-left py-1">Client</th><th className="text-left py-1">Mode</th><th className="text-right py-1">Montant</th></tr></thead>
                 <tbody>
                   {fermeture.reglementsCreancesDetail.map((r, i) => (
@@ -499,14 +499,14 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </>
           )}
 
           {fermeture.avancesLivraisonDetail?.length > 0 && (
             <>
               <p className="text-xs font-semibold mb-1" style={{ color: COULEUR.texteDoux }}>Détail des avances de livraison perçues</p>
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead><tr style={{ color: COULEUR.texteDoux }}><th className="text-left py-1">Bon</th><th className="text-left py-1">Client</th><th className="text-left py-1">Mode</th><th className="text-right py-1">Montant</th></tr></thead>
                 <tbody>
                   {fermeture.avancesLivraisonDetail.map((a, i) => (
@@ -518,7 +518,7 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </>
           )}
         </div>
