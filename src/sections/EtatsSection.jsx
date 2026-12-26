@@ -611,13 +611,13 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
               </p>
             </div>
           </div>
-          <div className="rounded-2xl overflow-hidden" style={{ background: COULEUR.carte, border: `1px solid ${COULEUR.bordure}` }}>
+          <div className="rounded-2xl overflow-x-auto" style={{ background: COULEUR.carte, border: `1px solid ${COULEUR.bordure}` }}>
             <table className="w-full text-sm">
               <thead>
                 <tr style={{ background: COULEUR.fond, color: COULEUR.texteDoux }}>
-                  <th className="text-left px-4 py-2">Mode de paiement</th>
-                  <th className="text-right px-4 py-2">Nombre</th>
-                  <th className="text-right px-4 py-2">Montant</th>
+                  <th className="text-left px-2 sm:px-4 py-2">Mode de paiement</th>
+                  <th className="text-right px-2 sm:px-4 py-2">Nombre</th>
+                  <th className="text-right px-2 sm:px-4 py-2">Montant</th>
                 </tr>
               </thead>
               <tbody>
@@ -627,19 +627,19 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
                   const ligne = (r, sous) => (
                     <Fragment key={cleLigneMode(r)}>
                       <tr onClick={() => setModeOuvert(modeOuvert === cleLigneMode(r) ? null : cleLigneMode(r))} style={{ borderTop: `1px solid ${COULEUR.bordure}`, cursor: "pointer", background: sous ? COULEUR.fond : undefined }}>
-                        <td className="px-4 py-2" style={sous ? { paddingLeft: "2.5rem" } : undefined}>
+                        <td className={`px-2 sm:px-4 py-2 ${sous ? "pl-6 sm:pl-10" : ""}`}>
                           <span className="inline-flex items-center gap-1.5">
                             <ChevronDown size={14} style={{ transform: modeOuvert === cleLigneMode(r) ? "none" : "rotate(-90deg)", color: COULEUR.texteDoux }} />
                             {sous ? (r.banque ? `Terminal ${r.banque}` : "Banque non précisée") : libModeBanque(r)}
                           </span>
                           {r.dontReglements > 0 && <span className="block text-xs pl-5" style={{ color: COULEUR.accent }}>dont {formatFCFA(r.dontReglements)} de règlements de crédit · ventes du jour : {formatFCFA(r.montant - r.dontReglements)}</span>}
                         </td>
-                        <td className="text-right px-4 py-2">{r.nombre}</td>
-                        <td className="text-right px-4 py-2 whitespace-nowrap">{formatFCFA(r.montant)}</td>
+                        <td className="text-right px-2 sm:px-4 py-2">{r.nombre}</td>
+                        <td className="text-right px-2 sm:px-4 py-2 whitespace-nowrap">{formatFCFA(r.montant)}</td>
                       </tr>
                       {modeOuvert === cleLigneMode(r) && (r.detail || []).map((d, i) => (
                         <tr key={i} style={{ background: COULEUR.fond, color: COULEUR.texteDoux }}>
-                          <td className="px-4 py-1.5 pl-10 text-xs">{d.reglement ? <strong style={{ color: COULEUR.accent }}>Règlement de crédit · </strong> : null}{d.venteNumero} · {d.clientNom}{d.reglement && d.venteDate ? ` (vente du ${new Date(d.venteDate).toLocaleDateString("fr-FR")})` : ""}</td>
+                          <td className="px-2 sm:px-4 py-1.5 pl-6 sm:pl-10 text-xs">{d.reglement ? <strong style={{ color: COULEUR.accent }}>Règlement de crédit · </strong> : null}{d.venteNumero} · {d.clientNom}{d.reglement && d.venteDate ? ` (vente du ${new Date(d.venteDate).toLocaleDateString("fr-FR")})` : ""}</td>
                           <td className="text-right px-4 py-1.5 text-xs">{d.heure ? new Date(d.heure).toLocaleString("fr-FR") : ""}</td>
                           <td className="text-right px-4 py-1.5 text-xs whitespace-nowrap">{formatFCFA(d.montant)}</td>
                         </tr>
@@ -658,15 +658,15 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
                     lignes.push(
                       <Fragment key="cartes-groupe">
                         <tr onClick={() => setCartesOuvertes((o) => !o)} style={{ borderTop: `1px solid ${COULEUR.bordure}`, cursor: "pointer" }}>
-                          <td className="px-4 py-2">
+                          <td className="px-2 sm:px-4 py-2">
                             <span className="inline-flex items-center gap-1.5">
                               <ChevronDown size={14} style={{ transform: cartesOuvertes ? "none" : "rotate(-90deg)", color: COULEUR.texteDoux }} />
                               <strong>Cartes bancaires</strong>
                             </span>
                             {reglements > 0 && <span className="block text-xs pl-5" style={{ color: COULEUR.accent }}>dont {formatFCFA(reglements)} de règlements de crédit · ventes du jour : {formatFCFA(montant - reglements)}</span>}
                           </td>
-                          <td className="text-right px-4 py-2"><strong>{nombre}</strong></td>
-                          <td className="text-right px-4 py-2 whitespace-nowrap"><strong>{formatFCFA(montant)}</strong></td>
+                          <td className="text-right px-2 sm:px-4 py-2"><strong>{nombre}</strong></td>
+                          <td className="text-right px-2 sm:px-4 py-2 whitespace-nowrap"><strong>{formatFCFA(montant)}</strong></td>
                         </tr>
                         {cartesOuvertes && cartes.map((c) => ligne(c, true))}
                       </Fragment>
@@ -677,8 +677,8 @@ export default function EtatsSection({ sousOngletInitial, onSousOngletInitialCon
               </tbody>
               <tfoot>
                 <tr style={{ borderTop: `2px solid ${COULEUR.texte}`, fontWeight: 600 }}>
-                  <td className="px-4 py-2" colSpan={2}>Total</td>
-                  <td className="text-right px-4 py-2 whitespace-nowrap">{formatFCFA(donnees.total)}</td>
+                  <td className="px-2 sm:px-4 py-2" colSpan={2}>Total</td>
+                  <td className="text-right px-2 sm:px-4 py-2 whitespace-nowrap">{formatFCFA(donnees.total)}</td>
                 </tr>
               </tfoot>
             </table>
